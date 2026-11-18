@@ -1,5 +1,9 @@
 # TokenDance 视频接入助手 · VideoStudio
 
+> **现在能干什么**｜多模型 AI 视频创作工作台（MiniMax / 万相 / Seedance / 可链），本地桌面端运行：作品墙 + 创作台双面板，任务队列、SSE 流式回写、跨重启状态续跑。
+> **30 秒跑起来**｜直接下安装包（**Windows 安装向导 / macOS zip（Intel + ARM）/ Linux AppImage（x86_64 + ARM）**），或从源码 `npm install && npm run dev`。
+> **谁在用**｜已发布 **v0.2.1**（含 v0.2.0 / v0.1.0），**2 位关注者**；本仓库是全部作品里外部关注度最高的一个。
+
 **v0.2.1** · 跑在本机的视频生成 Playground
 
 一个接入 [词元跳动 TokenDance](https://tokendance.space/) 统一模型网关的本地视频创作控制台。一个 API Key，把原本要手写 API 请求的创作过程，变成选模型 → 填参数 → 出片 → 落盘，点点鼠标就完事。多段视频并行生成，每段独立选择模型与参数，完成后自动下载到本地，随时回看。
