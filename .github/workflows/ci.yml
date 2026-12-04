@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    # Smoke test boots the real studio server on an ephemeral port against an
+    # isolated temp data directory and exercises the API surface: path-traversal
+    # rejection, DNS-rebinding protection, the 8 MB upload cap, SSE streaming,
+    # Range requests, and the .part cleanup guarantee.
+    #
+    # It needs no API key and no model gateway, so it is safe to run on every
+    # push. This job did not exist before: the suite existed but was never
+    # wired to CI, so regressions could land silently.
+    name: Server smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install
+        # `npm ci` installs from the lockfile; the app itself has no runtime
+        # dependencies (Electron is a dev dependency only), so this stays fast.
+        run: npm ci
+
+      - name: Smoke test
+        run: npm test
+
+  syntax:
+    # Cheap guard against syntax errors in files that the smoke test does not
+    # import (renderer assets, the Electron main process, the builder config).
+    name: Syntax check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Parse every JavaScript source file
+        run: |
+          set -e
+          failed=0
+          while IFS= read -r f; do
+            if ! node --check "$f"; then
+              echo "::error file=$f::syntax check failed"
+              failed=1
+            fi
+          done < <(find . -name '*.js' -not -path './node_modules/*' -not -path './.git/*')
+          exit $failed
