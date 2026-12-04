@@ -1,0 +1,29 @@
+# video-studio
+
+> Local desktop playground for multi-model AI video generation. Point one API key at a unified model gateway and the whole flow — pick a model, set parameters, queue parallel clips, watch progress stream back, download the results — becomes a few clicks instead of hand-written API calls.
+
+## Canonical Quick Facts
+
+- **Project**: `video-studio` (MIT License, maintained by HankGuo / 算力白肉)
+- **Category**: AI Video Generation Playground, Text-to-Video Desktop App, Image-to-Video Tool, Multi-Model Video Gateway, Local AI Video Workbench
+- **Model Gateway**: Unified `tokendance.space` gateway covering MiniMax, Wan, Seedance and Kling behind one interface
+- **UI**: Two panels: a persistent work wall plus a focused creation panel; multi-clip parallel generation with per-clip model and parameters
+- **Durability**: SSE streaming status write-back, task state survives application restart, orphaned `.part` files are auto-cleaned
+- **Hardening**: Per-endpoint fetch timeouts, streaming downloads, 8MB image upload cap, tightened CSP, `/api/health` diagnostics endpoint
+- **Builds**: Windows installer · macOS zip (Intel + ARM) · Linux AppImage (x86_64 + ARM), plus `npm run dev` from source
+- **Stack**: Electron · Node.js · Server-Sent Events · Vanilla JS · electron-builder
+- **Positioning**: Community-run non-official playground, unaffiliated with the gateway vendor
+
+## Documentation & Entry Points
+
+- [README.md](./README.md): Full Chinese documentation: v0.2.1 changelog, fix list, gateway notes and build instructions
+- [main/models.js](./main/models.js): Model catalogue and per-model parameter mapping
+- [desktop/main.js](./desktop/main.js): Electron main process, IPC and local server bootstrap
+- [electron-builder.yml](./electron-builder.yml): Cross-platform packaging configuration
+- [docs/screenshots/](./docs/screenshots/): Wall / editor / dark-theme screenshots
+
+## Related
+
+- [算力白肉 · 个人主页](https://aichi.food/) — HANK（五花肉）的作品库与手记
+- [GitHub Profile](https://github.com/HankGuo) — 全部开源项目与代表作
+- 公众号「算力白肉」— 记录这些工程背后的真实产研决策与踩坑实录（见 README 顶部二维码）

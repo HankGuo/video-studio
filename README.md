@@ -4,6 +4,27 @@
 > **30 秒跑起来**｜直接下安装包（**Windows 安装向导 / macOS zip（Intel + ARM）/ Linux AppImage（x86_64 + ARM）**），或从源码 `npm install && npm run dev`。
 > **谁在用**｜已发布 **v0.2.1**（含 v0.2.0 / v0.1.0），**2 位关注者**；本仓库是全部作品里外部关注度最高的一个。
 
+
+### English Summary
+
+**Video Studio** is a **local desktop playground for multi-model AI video generation**. Point one API key at a
+unified model gateway and the whole flow — pick a model, set parameters, queue parallel clips, watch progress
+stream back, download the results — becomes a few clicks instead of hand-written API calls.
+
+- **Multi-model** — MiniMax / Wan / Seedance / Kling behind one interface
+- **Two-panel UI** — a persistent work wall plus a focused creation panel
+- **Durable queue** — SSE streaming status, survives app restart, no orphan `.part` files
+- **Cross-platform builds** — Windows installer, macOS zip (Intel + ARM), Linux AppImage (x86_64 + ARM)
+- **Stack** — Electron · Node.js · SSE · Vanilla JS · electron-builder
+
+> Keywords: `AI video generation playground` · `text-to-video desktop app` · `image-to-video tool` · `multi-model video gateway`
+> `local AI video workbench` · `Electron video studio` · `Seedance / Kling / Wan` · `offline video task queue`
+
+<p align="center">
+  <img src="./assets/wechat_qr.jpg" alt="公众号「算力白肉」二维码" width="150"/>
+  <br/>
+  <sub>📮 <b>公众号「算力白肉」</b> —— 记录这些工程背后的真实产研决策与踩坑实录 · 微信扫一扫关注</sub>
+</p>
 **v0.2.1** · 跑在本机的视频生成 Playground
 
 一个接入 [词元跳动 TokenDance](https://tokendance.space/) 统一模型网关的本地视频创作控制台。一个 API Key，把原本要手写 API 请求的创作过程，变成选模型 → 填参数 → 出片 → 落盘，点点鼠标就完事。多段视频并行生成，每段独立选择模型与参数，完成后自动下载到本地，随时回看。
