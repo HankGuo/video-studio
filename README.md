@@ -18,7 +18,8 @@ stream back, download the results — becomes a few clicks instead of hand-writt
 - **Stack** — Electron · Node.js · SSE · Vanilla JS · electron-builder
 
 > Keywords: `AI video generation playground` · `text-to-video desktop app` · `image-to-video tool` · `multi-model video gateway`
-> `local AI video workbench` · `Electron video studio` · `Seedance / Kling / Wan` · `offline video task queue`
+> `local AI video workbench` · `Electron video studio` · `Seedance / Kling / Wan` · `offline video task queue` ·
+> `Wan 2.2 video` · `TokenDance` · `AI video desktop app` · `video task queue SSE`
 
 **v0.2.1** · 跑在本机的视频生成 Playground
 
