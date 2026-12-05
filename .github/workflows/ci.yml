@@ -11,15 +11,18 @@ concurrency:
 
 jobs:
   smoke:
-    # Smoke test boots the real studio server on an ephemeral port against an
-    # isolated temp data directory and exercises the API surface: path-traversal
-    # rejection, DNS-rebinding protection, the 8 MB upload cap, SSE streaming,
-    # Range requests, and the .part cleanup guarantee.
+    # The smoke test boots the real studio server on an ephemeral port against
+    # an isolated temp data directory and exercises the API surface:
+    # path-traversal rejection, DNS-rebinding protection, the 8 MB upload cap,
+    # SSE streaming, Range requests, and the .part cleanup guarantee.
+    #
+    # `npm test` runs that suite and then the unit tests for the task queue,
+    # the model catalogue and the protocol adapters.
     #
     # It needs no API key and no model gateway, so it is safe to run on every
     # push. This job did not exist before: the suite existed but was never
     # wired to CI, so regressions could land silently.
-    name: Server smoke test
+    name: Smoke and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
