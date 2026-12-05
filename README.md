@@ -20,11 +20,6 @@ stream back, download the results — becomes a few clicks instead of hand-writt
 > Keywords: `AI video generation playground` · `text-to-video desktop app` · `image-to-video tool` · `multi-model video gateway`
 > `local AI video workbench` · `Electron video studio` · `Seedance / Kling / Wan` · `offline video task queue`
 
-<p align="center">
-  <img src="./assets/wechat_qr.jpg" alt="公众号「算力白肉」二维码" width="150"/>
-  <br/>
-  <sub>📮 <b>公众号「算力白肉」</b> —— 记录这些工程背后的真实产研决策与踩坑实录 · 微信扫一扫关注</sub>
-</p>
 **v0.2.1** · 跑在本机的视频生成 Playground
 
 一个接入 [词元跳动 TokenDance](https://tokendance.space/) 统一模型网关的本地视频创作控制台。一个 API Key，把原本要手写 API 请求的创作过程，变成选模型 → 填参数 → 出片 → 落盘，点点鼠标就完事。多段视频并行生成，每段独立选择模型与参数，完成后自动下载到本地，随时回看。
@@ -323,3 +318,14 @@ VideoStudio 是 Hank 个人 / 小团队工作流中**AI 视频创作**这一环�
 一个很懒的博主：年更、月更、不定期更。配套公众号文章：[《你的 API Key 是不是又在吃灰？》](https://mp.weixin.qq.com/s/DZIaSGb60VXe2NdTmChWiQ)，欢迎阅读、点赞、转发。
 
 ![公众号「算力白肉」二维码](docs/wechat-qr.jpg)
+
+<details>
+<summary><sub>微信公众号 · 扫码关注「算力白肉」</sub></summary>
+
+<p align="center">
+  <img src="./assets/wechat_qr.jpg" alt="公众号「算力白肉」二维码" width="150"/>
+  <br/>
+  <sub>真实产研实录 · 不写 AI 味文章 —— 这些工程背后的取舍、踩坑与实测数据</sub>
+</p>
+
+</details>
