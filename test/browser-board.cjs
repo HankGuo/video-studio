@@ -134,6 +134,18 @@ async function main() {
     await page.reload();
     await action('otio').waitFor();
     assert.ok(await action('otio').isEnabled());
+    await action('deliver').click();
+    await page.locator('#deliver-strip button').nth(2).waitFor();
+    await page.locator('#deliver-format').selectOption('landscape');
+    await page.locator('#deliver-render').click();
+    await page.locator('#deliver-cancel').waitFor({state:'hidden',timeout:60000});
+    assert.match(await page.locator('#deliver-state').textContent(),/72 帧/);
+    const [render] = await Promise.all([page.waitForEvent('download'),page.locator('#deliver-download').click()]);
+    await render.saveAs(path.join(dir,'selected.mp4'));
+    require('./delivery-fixture.cjs').verify(path.join(dir,'selected.mp4'),1280,720,72);
+    assert.deepEqual((await getShelf()).projects[0].shots,final);
+    await page.locator('#deliver-close').click();
+    console.log('PASS: locked board → real MP4, 72 frames, no new jobs');
     assert.deepEqual(errors,[]);
     assert.equal(submissions.length,4);
     console.log('PASS: keyless plan, import, 3 picks + 1 isolated retake, 3-clip preview, OTIO export, reload');

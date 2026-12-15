@@ -1964,6 +1964,7 @@ function bindGlobal() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (document.querySelector("#delivery[open]")) return;
     if (e.key === 'Escape') {
       if (tourRoot) { endTour(); return; }
       // 弹层排在设置前面：反过来会出现「弹层开着按 Esc 没反应」

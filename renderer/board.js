@@ -121,6 +121,7 @@ function mountBoard({ root, models, tasks, onEdit, notify, escape, mediaUrl, lab
           <div class="cut-group">
             <span id="cut-status" role="status"></span>
             ${button('play','▶ 试映',!ready)}${button('otio','导出 OTIO',!ready)}
+            ${button('deliver','成片交付 · MP4',false,'primary')}
           </div>
         </div>
         <section class="cut-outline">
@@ -326,6 +327,12 @@ function mountBoard({ root, models, tasks, onEdit, notify, escape, mediaUrl, lab
       case 'detach':
         if (locked || !active || !confirm('仅解绑这一版，不取消任务、删除视频或撤销计费。')) return;
         shot.takes = shot.takes.filter((v) => v !== active); active = shot.takes.at(-1); break;
+      case 'deliver': {
+        await save();
+        el('.cut-stage video')?.pause();
+        openDelivery({project, revision:shelf.revision, taskMap:taskMap(), mediaUrl});
+        return;
+      }
       case 'play': case 'otio': {
         const map = taskMap();
         const files = project.shots.map((s) => map.get(s.pick));

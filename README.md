@@ -1,6 +1,6 @@
-# Video Studio · 分镜创作台
+# Video Studio · 从分镜到成片
 
-**客户只想换第二镜，不必推翻整条片子。** 把全片设定与每个镜头分开写，在多个生成版本之间选片，按镜头顺序试映，把已选片段交给剪辑师。
+**客户只想换第二镜，不必推翻整条片子。** 把全片设定与每个镜头分开写，在多个生成版本之间选片，按镜头顺序试映，交给剪辑师，或直接做出横屏、竖屏和方形 MP4。
 
 **Plan a short film, retake one shot, hand off the cut.** Set a shared visual brief, review multiple takes per shot and export a picture-only OpenTimelineIO rough cut. No key is needed to plan. Rendering a new take requires a configured TokenDance gateway and may incur charges.
 
@@ -10,13 +10,18 @@ cd video-studio
 npm start
 ```
 
-Node.js 18+，运行时无第三方依赖。**分镜台为本分支源码预览，不在下方 v0.2.1 安装包里。** 首次打开可直接修改「山谷寄来的信」三镜示例。插画是本地示意素材，不是生成效果。
+Node.js 18+，创作台无需第三方运行时依赖；本机 MP4 合成另需 FFmpeg 和 ffprobe。**分镜台为本分支源码预览，不在下方 v0.2.1 安装包里。** 首次打开可直接修改「山谷寄来的信」三镜示例。插画是本地示意素材，不是生成效果。
+
+**已有素材？无需账号。** 分镜台 → 成片交付 · MP4 → 导入原片，逐镜修剪或取景，加字幕与配乐，下载成片和可恢复的剪辑单。[操作和限制](docs/delivery.md)
+
+**Local finishing, without a generation key.** Import your own clips or use locked takes. Trim, reframe, mix music, burn captions and deliver H.264/AAC MP4 in portrait, square or landscape. Restore the edit list by matching source hashes. Requires FFmpeg and ffprobe on PATH. Up to 16 shots and 5 minutes; no automatic subject tracking.
 
 | 角色 | 工作区 | 可交付内容 |
 | --- | --- | --- |
 | 编导 | 分镜台 | 可交换的 JSON 计划，含全片设定、镜头顺序与提示词 |
 | 制片 | 创作台、作品墙 | 按镜确认生成、切换不同版本、另存不含提示词的生成回执 |
 | 剪辑 | 分镜台 | 已选版本顺序试映、24 fps 单画面轨 OTIO，需另附媒体文件 |
+| 内容交付 | 成片交付台 | 独立播放的 MP4、逐镜 SRT、可复用的 finish.json |
 
 [分镜操作、测试证据与限制](docs/shot-board.md) · [Generation receipts](docs/job-receipt.md) · [MIT](LICENSE)
 

@@ -14,6 +14,7 @@ const { spawn } = require('child_process');
 
 const { SettingsStore } = require('./main/settings');
 const { BoardStore } = require('./main/boards');
+const { deliveryHandler } = require('./main/delivery');
 const { TaskManager } = require('./main/tasks');
 const { testConnection } = require('./main/protocols');
 const { listModels, setRemoteCache } = require('./main/models');
@@ -149,6 +150,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     getSettings: () => settings.get(),
   });
   const boards = new BoardStore(path.join(store, 'boards.json'), tasks);
+  const deliver = deliveryHandler(boards,tasks);
   const uploadDir = path.join(store, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
   tasks.start();
@@ -507,6 +509,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
       req.on('close', () => sseClients.delete(res));
       return;
     }
+    if (url.pathname === '/api/delivery') return deliver(req,res);
     const receiptPath = /^\/api\/tasks\/([\w-]+)\/receipt$/.exec(url.pathname);
     if (req.method === 'GET' && receiptPath) {
       const receipt = tasks.receipt(receiptPath[1]);
