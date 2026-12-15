@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const { SettingsStore } = require('./main/settings');
+const { BoardStore } = require('./main/boards');
 const { TaskManager } = require('./main/tasks');
 const { testConnection } = require('./main/protocols');
 const { listModels, setRemoteCache } = require('./main/models');
@@ -147,6 +148,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     videoDir: path.join(store, 'videos'),
     getSettings: () => settings.get(),
   });
+  const boards = new BoardStore(path.join(store, 'boards.json'), tasks);
   const uploadDir = path.join(store, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
   tasks.start();
@@ -420,12 +422,16 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
       }
     },
 
+    'GET /api/boards': () => boards.get(),
+    'PUT /api/boards': (body) => boards.save(body),
+    'POST /api/boards/draft': (body) => boards.draft(body),
+
     'GET /api/tasks': () => tasks.list(),
     'POST /api/tasks': (body) => tasks.create(body || {}),
     'POST /api/tasks/submit-all': () => tasks.submitAll(),
     'PATCH /api/tasks/:id': (body, id) => tasks.update(id, body || {}),
     'POST /api/tasks/:id/duplicate': (_body, id) => tasks.duplicate(id),
-    'DELETE /api/tasks/:id': (_body, id) => tasks.remove(id),
+    'DELETE /api/tasks/:id': (_body, id) => { boards.assertDetached(id); return tasks.remove(id); },
     'POST /api/tasks/:id/submit': (_body, id) => tasks.submit(id),
     'POST /api/tasks/:id/resume-query': (_body, id) => tasks.resumeQuery(id),
     'POST /api/tasks/:id/redownload': (_body, id) => tasks.redownload(id),

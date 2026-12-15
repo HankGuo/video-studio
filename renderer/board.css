@@ -1,0 +1,98 @@
+/* A restrained, responsive cutting desk; inherit the app's light/dark palette. */
+#panel-board { padding: 20px clamp(16px,3vw,54px) 32px; }
+.cut-wrap { max-width: 1460px; margin: 0 auto; color: var(--ink); font-size: 14px; }
+.cut-top, .cut-tempo, .cut-group, .cut-foot, #cut-cta {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+}
+.cut-group { justify-content: flex-start; gap: 7px; }
+.cut-wrap small, .cut-foot, #cut-status, .cut-wrap summary { font-size: 12px; color: var(--ink-soft); }
+#cut-status.cut-error { color: var(--bad); }
+.cut-wrap :is(input,select,textarea), .cut-btn {
+  appearance: auto; background: var(--sticker); border: 1px solid var(--line-strong); border-radius: 8px;
+  min-width: 0; color: var(--ink); padding: 8px 11px; font: 500 13px/1.45 var(--sans);
+}
+.cut-wrap select { min-height: 36px; max-width: 100%; cursor: pointer; text-overflow: ellipsis; }
+.cut-wrap textarea { resize: vertical; width: 100%; line-height: 1.65; font-size: 14px; }
+.cut-wrap :is(input,textarea,select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cut-btn { font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cut-btn.quiet { background: none; border-color: transparent; color: var(--ink-soft); font-size: 12px; }
+.cut-btn:not(:disabled):hover { border-color: var(--accent); }
+.cut-btn.primary { background: var(--accent); color: var(--accent-on); border-color: transparent; }
+.cut-btn:disabled { opacity: .5; cursor: not-allowed; }
+#cut-project { max-width: 206px; font-weight: 600; }
+.cut-outline {
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,2fr); align-items: center; gap: 16px;
+  padding: 15px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--sticker); margin-top: 16px;
+}
+.cut-title { display: grid; min-width: 0; }
+.cut-kicker { font: 600 11px var(--mono); color: var(--accent-ink); letter-spacing: .12em; }
+.cut-outline label, .cut-edit label { font-weight: 600; font-size: 13px; }
+.cut-outline small { display: block; font-weight: 400; }
+.cut-wrap #cut-title, .cut-wrap #cut-name { display: block; width: 100%; font-size: 24px; font-weight: 700; padding: 2px 0; border: 0; background: transparent; }
+#cut-look, #cut-text { background: var(--sticker-2); border-color: var(--line); }
+.cut-tempo { margin: 18px 0 10px; justify-content: flex-start; gap: 14px; }
+.cut-tempo strong { font: 500 13px var(--mono); }
+.cut-tempo .cut-group { margin-left: auto; }
+.cut-rail { position: relative; display: flex; gap: 9px; overflow-x: auto; padding: 2px 2px 7px; }
+.cut-tile {
+  flex: 1 0 200px; min-width: 0; max-width: 50%; display: grid; gap: 5px 12px; align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto; padding: 12px 14px; background: var(--sticker);
+  color: var(--ink); text-align: left; border: 1px solid var(--line-strong); border-radius: 10px; cursor: pointer;
+}
+.cut-tile[aria-pressed="true"] {
+  border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--sticker));
+}
+.cut-tile:hover { border-color: var(--accent); }
+.cut-tile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 14px var(--sans); }
+.cut-tile small { grid-column: 2; font: 500 11px var(--mono); }
+.cut-number { grid-row: span 2; color: var(--accent-ink); font: 600 20px var(--mono); }
+.cut-note { grid-column: 3; grid-row: 1 / 3; font: 500 12px var(--sans); color: var(--ink-soft); }
+.cut-note.picked { color: var(--accent-ink); }
+.cut-columns { margin-top: 8px; display: grid; grid-template-columns: minmax(0,1.55fr) minmax(335px,1fr); align-items: start; gap: 16px; }
+.cut-screen, .cut-edit {
+  overflow: hidden; background: var(--sticker); border: 1px solid var(--line); border-radius: 14px;
+}
+.cut-stage {
+  position: relative; display: grid; place-items: center; aspect-ratio: 16/9; width: 100%; overflow: hidden;
+  background: radial-gradient(ellipse at 34% 64%,#2b4650,#101823 74%); color: #f7ebd6;
+}
+.cut-stage video, .cut-stage img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+.cut-stage p { overflow-wrap: anywhere; max-width: 80%; font-size: clamp(14px,1.6vw,24px); line-height: 1.7; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.cut-slate { position: absolute; top: 16px; left: 16px; font: 500 11px var(--mono); background: #0c172acc; border-radius: 6px; padding: 6px 9px; color: white; }
+.cut-library { padding: 14px; }
+.cut-library .cut-group { gap: 8px; }
+#cut-link { flex: 1; min-width: 118px; }
+.cut-library details { margin-top: 12px; overflow-wrap: anywhere; }
+.cut-library summary { cursor: pointer; }
+.cut-library p { white-space: pre-wrap; margin-top: 6px; }
+.cut-edit { padding: 16px 20px 20px; display: grid; gap: 10px; }
+.cut-wrap #cut-name { font-size: 21px; }
+.cut-fields { display: grid; gap: 12px; grid-template-columns: 2fr 1fr; }
+.cut-fields label { display: grid; gap: 7px; min-width: 0; }
+#cut-cta { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 8px; }
+.cut-foot { margin-top: 10px; }
+#cut-player { width: min(900px,95vw); border: 1px solid var(--line-strong); background: var(--sticker); color: var(--ink); margin: auto; border-radius: 16px; padding: 18px; }
+#cut-player::backdrop { background: rgba(4,9,14,.85); }
+#cut-player video { margin-top: 14px; width: 100%; max-height: 75vh; background: #131313; }
+@media(max-width: 880px) {
+  .cut-outline { grid-template-columns: 1fr; gap: 8px; }
+  .cut-outline small { display: inline; margin-left: 4px; }
+  .cut-columns { grid-template-columns: minmax(0,1fr); }
+  .cut-tempo .cut-group { margin-left: 0; }
+  .cut-tile { max-width: none; }
+  .cut-rail { scroll-snap-type: x mandatory; }
+  .cut-tile { scroll-snap-align: start; }
+  .topbar .brand-sub { display: none; }
+}
+@media(max-width: 620px) {
+  .topbar { padding: 8px 12px; height: auto; flex-wrap: wrap; gap: 8px; }
+  .topbar-actions { flex-wrap: wrap; gap: 6px; }
+  .topbar-actions .btn { font-size: 12px; padding: 7px; }
+  #panel-board { padding: 14px 12px; }
+  .cut-outline { padding: 12px; }
+  .cut-edit { padding: 14px; }
+  .cut-stage p { -webkit-line-clamp: 3; }
+  .cut-stage .cut-slate { top: 6px; left: 6px; }
+  .cut-btn { padding: 8px 9px; }
+}

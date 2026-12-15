@@ -1,29 +1,28 @@
-# TokenDance 视频接入助手 · VideoStudio
+# Video Studio · 分镜创作台
 
-> **现在能干什么**｜多模型 AI 视频创作工作台（MiniMax / 万相 / Seedance / 可链），本地桌面端运行：作品墙 + 创作台双面板，任务队列、SSE 流式回写、跨重启状态续跑。
-> **30 秒跑起来**｜直接下安装包（**Windows 安装向导 / macOS zip（Intel + ARM）/ Linux AppImage（x86_64 + ARM）**），或从源码 `npm install && npm run dev`。
-> **谁在用**｜已发布 **v0.2.1**（含 v0.2.0 / v0.1.0），**2 位关注者**；本仓库是全部作品里外部关注度最高的一个。
+**客户只想换第二镜，不必推翻整条片子。** 把全片设定与每个镜头分开写，在多个生成版本之间选片，按镜头顺序试映，把已选片段交给剪辑师。
 
+**Plan a short film, retake one shot, hand off the cut.** Set a shared visual brief, review multiple takes per shot and export a picture-only OpenTimelineIO rough cut. No key is needed to plan. Rendering a new take requires a configured TokenDance gateway and may incur charges.
 
-### English Summary
+```sh
+git clone --branch release-readiness/2026-12-15 https://github.com/HankGuo/video-studio.git
+cd video-studio
+npm start
+```
 
-**Video Studio** is a **local desktop playground for multi-model AI video generation**. Point one API key at a
-unified model gateway and the whole flow — pick a model, set parameters, queue parallel clips, watch progress
-stream back, download the results — becomes a few clicks instead of hand-written API calls.
+Node.js 18+，运行时无第三方依赖。**分镜台为本分支源码预览，不在下方 v0.2.1 安装包里。** 首次打开可直接修改「山谷寄来的信」三镜示例。插画是本地示意素材，不是生成效果。
 
-- **Multi-model** — MiniMax / Wan / Seedance / Kling behind one interface
-- **Two-panel UI** — a persistent work wall plus a focused creation panel
-- **Durable queue** — SSE streaming status, survives app restart, no orphan `.part` files
-- **Cross-platform builds** — Windows installer, macOS zip (Intel + ARM), Linux AppImage (x86_64 + ARM)
-- **Stack** — Electron · Node.js · SSE · Vanilla JS · electron-builder
+| 角色 | 工作区 | 可交付内容 |
+| --- | --- | --- |
+| 编导 | 分镜台 | 可交换的 JSON 计划，含全片设定、镜头顺序与提示词 |
+| 制片 | 创作台、作品墙 | 按镜确认生成、切换不同版本、另存不含提示词的生成回执 |
+| 剪辑 | 分镜台 | 已选版本顺序试映、24 fps 单画面轨 OTIO，需另附媒体文件 |
 
-> Keywords: `AI video generation playground` · `text-to-video desktop app` · `image-to-video tool` · `multi-model video gateway`
-> `local AI video workbench` · `Electron video studio` · `Seedance / Kling / Wan` · `offline video task queue` ·
-> `Wan 2.2 video` · `TokenDance` · `AI video desktop app` · `video task queue SSE`
+[分镜操作、测试证据与限制](docs/shot-board.md) · [Generation receipts](docs/job-receipt.md) · [MIT](LICENSE)
 
-**v0.2.1** · 跑在本机的视频生成 Playground
+本项目是社区开发的非官方工具。生成通过[词元跳动网关](https://tokendance.space/)进行，实际支持的模型及价格以服务商为准。计划可在本机编辑，模型生成不是离线推理。
 
-一个接入 [词元跳动 TokenDance](https://tokendance.space/) 统一模型网关的本地视频创作控制台。一个 API Key，把原本要手写 API 请求的创作过程，变成选模型 → 填参数 → 出片 → 落盘，点点鼠标就完事。多段视频并行生成，每段独立选择模型与参数，完成后自动下载到本地，随时回看。
+## 已发布的 v0.2.1 · 单片段创作台
 
 ### v0.2.1 · 健壮性修复版
 
@@ -132,7 +131,7 @@ AppImage 需要先 `chmod +x` 然后双击；首次运行会自动注册为可�
 
 ### 接入网关
 
-首次启动会引导你填入[词元跳动平台](https://tokendance.space/)的 API Key——在设置里点「一键授权」，浏览器确认后自动回写，全程 PKCE 安全流程，授权码只在本机 127.0.0.1 上交换，不经第三方。也可以直接粘贴 API Key（仅保存在本机数据目录）。
+使用远端生成前，请在设置填入[词元跳动平台](https://tokendance.space/)的 API Key——在设置里点「一键授权」，浏览器确认后自动回写，全程 PKCE 安全流程，授权码只在本机 127.0.0.1 上交换，不经第三方。也可以直接粘贴 API Key（仅保存在本机数据目录）。
 
 ---
 
@@ -151,7 +150,7 @@ AppImage 需要先 `chmod +x` 然后双击；首次运行会自动注册为可�
 - **全量视频模型一网打尽**：按厂商分组的可视化模型选择器，官方品牌标识、能力标签、单价、限时折扣一目了然
 - **四种生成方式**：文生视频 / 图生视频（首帧、首尾帧）/ 多模态参考生视频（参考图 + 参考视频 + 参考音频）/ 视频编辑，按模型能力自动收敛可用选项
 - **多段并行生成**：提交出去的片段各自独立排队生成，模型、生成方式、时长、画质、画面比例互不影响
-- **创作台 / 作品墙双面板**：创作台一次只配一段——选模型、填提示词、调参数，提交后回到起点再开下一张工单
+- **分镜台 / 创作台 / 作品墙**：创作台一次只配一段——选模型、填提示词、调参数，提交后回到起点再开下一张工单
 - **作品墙**：已提交的片段按宫格铺开，卡片用视频首帧当封面，生成中是流光骨架加已用时长；点开卡片弹层播放
 - **费用预估**：编辑器底部按当前模型 / 画质 / 时长实时计算预估费用，提交前心里有数
 - **本地素材直传**：首帧与参考图支持直接选择本地图片，也可以粘贴公开可访问的 URL
@@ -160,7 +159,7 @@ AppImage 需要先 `chmod +x` 然后双击；首次运行会自动注册为可�
 
 ### 体验
 - **深色 / 日间 / 跟随系统三种主题**，顶栏一键切换，选择记忆在本机
-- **新手引导遮罩**：首次启动四步聚光灯导览（连接网关 → 新建工单 → 创作台配置 → 作品墙），顶栏「?」随时重放
+- **新手引导**：点顶栏「?」查看分镜规划、连接网关、创作与作品墙操作
 - **快捷键**：新建工单（⌘N / Ctrl+N）、设置（⌘, / Ctrl+,）
 
 ### 设置
@@ -169,25 +168,21 @@ AppImage 需要先 `chmod +x` 然后双击；首次运行会自动注册为可�
 - **检查更新**：设置页底部一键对照 GitHub Releases 查新版，给出**当前平台对应**的下载链接、文件大小与 release notes；自动按 mac-arm64 / mac-x64 / win-setup / win-x64 / linux-x86_64 / linux-arm64 匹配到具体 asset。**仅做"查 + 跳下载页"，不自动下载安装**，用户拿到包自己决定装不装。开发态（`npm start`）跑源码时会在旁边打"开发态"徽标提醒
 
 ### 模型目录
-- 模型目录内置在应用里（`main/models.js`），每次启动还会匿名拉取网关的公开模型清单与内置目录合并，**新模型上架即刻可用，无需升级应用**
+- 模型目录内置在应用里（`main/models.js`），配置了密钥后启动时尝试同步网关公开清单；能否使用新模型取决于网关和协议支持
 
 ---
 
 ## 它为什么这么简
 
-这个项目不做画布、时间线、轨道剪辑，只把"选模型 → 填参数 → 出片"这一条链路做顺：让你用最低成本试遍各个模型、对比效果、攒下素材，剪辑合成交给专业的剪辑软件去做。功能不铺开，每个模型的能力边界和实际计费反而能做得更准。
+分镜台只解决排镜、选片与交接。精剪、调色、混音和成片渲染交给专业剪辑软件。单个片段仍可直接在创作台生成，不必创建项目。
 
 ---
 
 ## 你的数据
 
-简单不等于不放心——**你的数据永远是你的**：
-
-- **API Key 仅保存在你本机**，不会同步到任何服务器
-- **素材与生成的视频不出本机一步**（素材只在提交任务时发送给你自己配置的网关）
-- 应用没有服务器端、没有账号体系、没有遥测上报
-- 本地服务仅监听 `127.0.0.1`，连局域网都访问不到
-- 全部代码开源，可逐行审计验证
+- 分镜库保存在本机的 `boards.json`。导出计划包含提示词，分享前请检查敏感信息。OTIO 导出不含提示词，仅带剪辑信息与相对媒体文件名。
+- API Key 保存在本地配置文件中，用于对配置的网关鉴权；提交会发送提示词与所选素材。请勿公开数据目录。
+- 本地 HTTP 服务监听 `127.0.0.1`，仅适合受信任的个人设备，不要公开到互联网。
 
 数据落盘位置（可用环境变量 `VIDEO_STUDIO_USER_DATA` 整体覆盖）：
 
@@ -220,7 +215,7 @@ AppImage 需要先 `chmod +x` 然后双击；首次运行会自动注册为可�
 唯一前置依赖是 **Node.js 18 或更高版本**（[下载地址](https://nodejs.org/)）。运行时**零第三方依赖、零构建步骤**，`npm install` 只是为了打安装包。
 
 ```bash
-git clone https://github.com/HankGuo/video-studio.git
+git clone --branch release-readiness/2026-12-15 https://github.com/HankGuo/video-studio.git
 cd video-studio
 npm start
 ```

@@ -86,6 +86,10 @@ window.studio = {
   connectTokenDance: () => api('/api/oauth/connect', { method: 'POST', body: '{}' }),
   cancelConnect: () => api('/api/oauth/cancel', { method: 'POST', body: '{}' }),
 
+  boards: () => api('/api/boards'),
+  saveBoards: (shelf) => api('/api/boards', { method: 'PUT', body: JSON.stringify(shelf) }),
+  shotDraft: (spec) => api('/api/boards/draft', { method: 'POST', body: JSON.stringify(spec) }),
+
   listTasks: () => api('/api/tasks'),
   createTask: (config) => api('/api/tasks', { method: 'POST', body: JSON.stringify(config || {}) }),
   updateTask: (id, patch) => api(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(patch || {}) }),

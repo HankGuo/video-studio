@@ -237,6 +237,7 @@ async function refreshModels(manual = false) {
     state.models = res.models;
     state.modelSync = { source: res.source || 'builtin', syncedAt: res.syncedAt || 0 };
     if (changed) {
+      board?.refresh(true);
       // 目录有变化：重渲染编辑器里的模型选择器；当前任务已保存的模型 id 仍在列表中即保留
       const t = getTask(state.selectedId);
       if (t && editable(t)) {
@@ -506,6 +507,7 @@ function currentOrder() {
   return editable(t) ? t : null;
 }
 
+let board;
 function renderTabs() {
   const n = wallTasks().length;
   const cnt = $('#tab-count');
@@ -515,6 +517,7 @@ function renderTabs() {
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  $('#panel-board').classList.toggle('hidden', state.tab !== 'board');
   const studio = $('#panel-studio');
   const wall = $('#panel-wall');
   if (studio) studio.classList.toggle('hidden', state.tab !== 'studio');
@@ -522,10 +525,12 @@ function renderTabs() {
 }
 
 function switchTab(tab) {
-  if (tab !== 'studio' && tab !== 'wall') return;
+  if (!['studio', 'wall', 'board'].includes(tab)) return;
+  if (state.tab === 'board' && tab !== 'board') board?.leave();
   closeWorkModal();
   state.tab = tab;
   renderTabs();
+  if (tab === 'board') board?.refresh(true);
 }
 
 function renderStudio(force = false) {
@@ -1347,6 +1352,11 @@ async function submitOne(id) {
   if (!t) return;
   if (id === state.selectedId) await flushSave(t);
   const fresh = getTask(id);
+  if (!state.settings?.apiKey) {
+    await openSettings();
+    showToast('提交生成前请先连接网关；分镜规划无需 API Key。');
+    return;
+  }
   const problem = validateForSubmit(fresh);
   if (problem) {
     loadIntoStudio(id);
@@ -1492,7 +1502,7 @@ function bindDetailEvents() {
   box.addEventListener('click', async (e) => {
     // 作品墙有自己的委托（bindWallEvents）。不在这里挡掉的话，
     // 墙上的按钮会拿到创作台的当前工单 —— 删错、复制错
-    if (e.target.closest('#panel-wall')) return;
+    if (e.target.closest('#panel-wall, #panel-board')) return;
 
     const t = getTask(state.selectedId);
 
@@ -1761,11 +1771,6 @@ function closeSettings() {
   // UI 上关闭按钮 + 遮罩点击都被禁（.oauth-locked 类 + closeBtn.disabled）
   if (oauthBusy) return;
   $('#settings-modal').classList.add('hidden');
-  // 首启流程：设置关闭后接力新手引导
-  if (tourPending) {
-    tourPending = false;
-    if (!tourSeen()) startTour();
-  }
 }
 
 function bindSettings() {
@@ -1823,6 +1828,7 @@ function bindSettings() {
       });
       closeSettings();
       showToast('设置已保存', 'success');
+      if (state.settings.apiKey) refreshModels();
       refreshConnStatus();
     } catch (err) {
       showToast(err.message, 'error');
@@ -1972,7 +1978,7 @@ function bindGlobal() {
       newTask();
     } else if (key === 'enter') {
       // 弹层开着时不要穿透到背后的工单
-      if (state.modalId) return;
+      if (state.tab !== 'studio' || state.modalId || !$('#settings-modal').classList.contains('hidden') || tourRoot) return;
       const t = currentOrder();
       if (t) {
         e.preventDefault();
@@ -2033,14 +2039,18 @@ function bindWorkModal() {
   });
 }
 
-/* ---------------- 新手引导（首启遮罩导览） ---------------- */
+/* ---------------- 新手引导（手动开启） ---------------- */
 
-const TOUR_KEY = 'td-onboarded-v1';
 const TOUR_STEPS = [
+  {
+    target: '#tab-board', side: 'bottom',
+    title: '先排分镜，无需密钥',
+    text: '编辑示例或新建项目。把全片设定与单镜画面带入创作台，生成后回分镜台选片。锁定所有镜头即可试映和导出剪辑时间线。',
+  },
   {
     target: '#btn-conn', side: 'bottom',
     title: '连接词元跳动网关',
-    text: '第一次使用先完成连接：点这里拉起浏览器授权页，确认后平台把授权码回传到本机临时端口（127.0.0.1）换出 API Key——只经过你的浏览器与本机，不经过任何第三方。',
+    text: '提交生成前再连接：点这里拉起浏览器授权页，确认后平台把授权码回传到本机临时端口（127.0.0.1）换出 API Key——只经过你的浏览器与本机，不经过任何第三方。',
   },
   {
     target: '#btn-new', side: 'bottom',
@@ -2048,7 +2058,7 @@ const TOUR_STEPS = [
     text: '创作台一次只配一段：按下它开一张新工单，选好模型、填上提示词与参数，点「开始生成」提交。',
   },
   {
-    target: '#panel-studio', side: 'center',
+    target: '#tab-studio', side: 'bottom',
     title: '创作台',
     text: '需求在这里下达。选择模型与生成方式、填写提示词、调整参数，底部会实时预估费用，确认后点「开始生成」。',
   },
@@ -2061,21 +2071,10 @@ const TOUR_STEPS = [
 
 let tourRoot = null;
 let tourStep = 0;
-let tourPending = false;
-
-function tourSeen() {
-  try { return !!localStorage.getItem(TOUR_KEY); } catch { return true; }
-}
-
-function markTourSeen() {
-  try { localStorage.setItem(TOUR_KEY, '1'); } catch { /* 忽略 */ }
-}
-
 function endTour() {
   if (tourRoot) tourRoot.remove();
   tourRoot = null;
   window.removeEventListener('resize', layoutTour);
-  markTourSeen();
 }
 
 function layoutTour() {
@@ -2185,42 +2184,35 @@ async function boot() {
   // 它在作品墙上看得见，要改由用户自己点「重新编辑」
   const draft = state.tasks.find((t) => t.status === 'draft');
   state.selectedId = draft ? draft.id : null;
-  state.tab = 'studio';
+  board = mountBoard({
+    root: $('#panel-board'), models: () => state.models, tasks: () => state.tasks,
+    notify: showToast, escape: escapeHtml, mediaUrl: toMediaUrl, label: costEstimate, status: STATUS_LABEL,
+    onEdit: async (task) => {
+      if (!task) return;
+      await flushSave(currentOrder());
+      mergeTask(task);
+      if (editable(task)) loadIntoStudio(task.id);
+      else openWorkModal(task.id);
+    },
+  });
+  state.tab = draft ? 'studio' : 'board';
+  await board.start();
   renderTabs();
   renderStudio(true);
   renderWall(true);
 
   // 模型目录在线同步：先用内置/缓存目录完成首屏渲染，网络同步异步补齐
-  refreshModels();
+  if (state.settings?.apiKey) refreshModels();
 
   // 网关状态灯：不阻塞首屏，后台检测
   refreshConnStatus();
 
-  // 首次启动（未配置 API Key）时引导完成网关设置
-  if (state.settings && !state.settings.apiKey) {
-    await openSettings();
-    showToast('首次使用请先完成网关授权或填入 API Key');
-  }
-
-  // 新手引导：首次启动时演示主流程；若设置弹窗已自动打开，等它关闭后再开始
-  if (!tourSeen()) {
-    if ($('#settings-modal').classList.contains('hidden')) startTour();
-    else tourPending = true;
-  }
-
+  // Planning is local: no setup wall or auto-opened tour. The help button
+  // still walks through the model editor when the user is ready.
   studio.onTasksChanged((list) => {
-    // 按 id 合并而不是直接整片替换：避免把刚 scheduleSave 但还没发出去的本地编辑覆盖掉
-    const liveIds = new Set();
-    for (const incoming of list) {
-      liveIds.add(incoming.id);
-      const i = state.tasks.findIndex((t) => t.id === incoming.id);
-      if (i >= 0) state.tasks[i] = incoming;
-      else state.tasks.unshift(incoming);
-    }
-    // 服务端已删除的任务也清掉（删除走的是同一通道）
-    if (state.tasks.length !== liveIds.size) {
-      state.tasks = state.tasks.filter((t) => liveIds.has(t.id));
-    }
+    // The server already sends the complete newest-first list. Replacing
+    // it is linear; renderStudio preserves the mounted, debounced editor.
+    state.tasks = list;
     // 当前工单被别处删掉/提交掉了才去找新的草稿，绝不主动选中别的任务
     if (!currentOrder()) {
       const d = state.tasks.find((t) => t.status === 'draft');
@@ -2231,6 +2223,7 @@ async function boot() {
     }
     renderDetail();
     renderWorkModal();
+    board.refresh();
   });
 }
 

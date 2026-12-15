@@ -4,8 +4,10 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; connect-src 'self'" />
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <title>TokenDance 视频接入助手</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Video Studio · TokenDance 分镜创作台</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="board.css" />
 </head>
 <body>
   <header class="topbar">
@@ -22,8 +24,8 @@
         <path d="M24.4 12.5v7M27.2 14.2v3.6" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="1.6" stroke-linecap="round"/>
       </svg>
       <div class="brand-text">
-        <h1>TokenDance 视频接入助手</h1>
-        <span class="brand-sub">TOKENDANCE.SPACE GATEWAY · VIDEO MODELS</span>
+        <h1>Video Studio</h1>
+        <span class="brand-sub">TOKENDANCE · LOCAL WORKSPACE</span>
       </div>
     </div>
     <div class="topbar-actions">
@@ -50,11 +52,14 @@
   <div class="layout">
     <main id="detail" class="detail">
       <div class="tabbar" role="tablist" aria-label="主面板">
+        <button type="button" class="tab" role="tab" id="tab-board" data-tab="board"
+                aria-controls="panel-board" aria-selected="false">分镜台</button>
         <button type="button" class="tab active" role="tab" id="tab-studio"
                 data-tab="studio" aria-controls="panel-studio" aria-selected="true">创作台</button>
         <button type="button" class="tab" role="tab" id="tab-wall"
                 data-tab="wall" aria-controls="panel-wall" aria-selected="false">作品墙<span id="tab-count" class="tab-n"></span></button>
       </div>
+      <section id="panel-board" class="panel hidden" role="tabpanel" aria-labelledby="tab-board"></section>
       <section id="panel-studio" class="panel" role="tabpanel" aria-labelledby="tab-studio"></section>
       <section id="panel-wall" class="panel hidden" role="tabpanel" aria-labelledby="tab-wall"></section>
     </main>
@@ -100,7 +105,7 @@
           </div>
           <div class="trust-grid">
             <span>API Key 仅保存在本机数据目录</span>
-            <span>素材与视频不出本机一步</span>
+            <span>提交生成会将提示词和选用素材发送至网关</span>
             <span>仅监听 127.0.0.1，局域网不可访问</span>
             <span>无账号、无遥测、代码开源可审计</span>
           </div>
@@ -139,6 +144,8 @@
   <div id="toasts" class="toasts"></div>
   <script src="studio.js"></script>
   <script src="cost.js"></script>
+  <script src="story.js"></script>
+  <script src="board.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
