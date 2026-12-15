@@ -176,9 +176,10 @@ async function main() {
   check('SSE 事件流', es.status === 200 && es.headers.get('content-type').includes('text/event-stream'));
   await es.body.cancel();
 
-  // 提交（无真实 Key，应失败但流程完整）
+  // 没有 Key 必须在本地拦截；CI 不向真实网关发送测试请求。
+  await api('/api/settings', 'PUT', { apiKey: '' });
   const submitted = await api(`/api/tasks/${id}/submit`, 'POST');
-  check('提交流程可走通（无 Key 时失败入列）', submitted.ok && (submitted.data.status === 'queued' || submitted.data.status === 'failed'));
+  check('提交流程可走通（无 Key 时失败入列）', submitted.ok && submitted.data.status === 'failed' && submitted.data.error.includes('API Key'));
 
   // _download 流式落盘回归：起一个本地 200 返二进制的 HTTP 服务，
   // 模拟"网关给了 videoUrl"——验证 WHATWG ReadableStream 走的不是 .pipe() / .on() 死路

@@ -775,6 +775,7 @@ body {
   flex: none;
 }
 
+.badge-reconcile,
 .badge-draft      { --badge-bg: rgba(201, 155, 73, 0.14); --badge-ink: var(--warn); }
 .badge-submitting { --badge-bg: rgba(91, 140, 214, 0.14); --badge-ink: var(--info); }
 .badge-queued     { --badge-bg: rgba(139, 140, 232, 0.13); --badge-ink: var(--fam-seedance); }

@@ -427,6 +427,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     'POST /api/tasks/:id/duplicate': (_body, id) => tasks.duplicate(id),
     'DELETE /api/tasks/:id': (_body, id) => tasks.remove(id),
     'POST /api/tasks/:id/submit': (_body, id) => tasks.submit(id),
+    'POST /api/tasks/:id/resume-query': (_body, id) => tasks.resumeQuery(id),
     'POST /api/tasks/:id/redownload': (_body, id) => tasks.redownload(id),
 
     'POST /api/reveal': (body) => {
@@ -442,7 +443,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     let handler = routes[key];
     let id = null;
     if (!handler) {
-      const m = /^(GET|PATCH|POST|DELETE) \/api\/tasks\/([\w-]+?)(\/duplicate|\/submit|\/redownload)?$/.exec(key);
+      const m = /^(GET|PATCH|POST|DELETE) \/api\/tasks\/([\w-]+?)(\/duplicate|\/submit|\/resume-query|\/redownload)?$/.exec(key);
       if (m) {
         id = m[2];
         handler = routes[`${m[1]} /api/tasks/:id${m[3] || ''}`];

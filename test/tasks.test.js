@@ -428,7 +428,7 @@ test('[#6] _applyRemote() 把 queued / running 映射到任务状态', (t) => {
   assert.equal(task.status, 'queued');
 });
 
-test('[#6] _applyRemote() 网关说完成却没给地址时有限次重试，超限才判失败', (t) => {
+test('[#6] _applyRemote() 网关说完成却没给地址时有限次重试，超限转为待核账', (t) => {
   const { tm, cleanup } = makeManager();
   t.after(cleanup);
 
@@ -443,7 +443,7 @@ test('[#6] _applyRemote() 网关说完成却没给地址时有限次重试，超
   assert.equal(task.noUrlPolls, 6);
 
   tm._applyRemote(task, { status: 'succeeded' });
-  assert.equal(task.status, 'failed');
+  assert.equal(task.status, 'reconcile');
   assert.match(task.error, /未返回视频地址/);
 });
 
@@ -514,7 +514,7 @@ test('[#6] _poll() 通过网关查询推进任务状态，网络异常按次数�
   assert.ok(task._nextPoll > Date.now());
 });
 
-test('[#6] _poll() 网关返回 404 / 401 时立刻判失败并给出可读原因', async (t) => {
+test('[#6] _poll() 网关返回 404 / 401 时暂停查询并等待核账', async (t) => {
   const stub = installFetch((call) =>
     call.url.includes('404-case')
       ? jsonResponse({ error: { message: 'not found' } }, { status: 404 })
@@ -530,14 +530,14 @@ test('[#6] _poll() 网关返回 404 / 401 时立刻判失败并给出可读原�
   task.remoteId = '404-case';
 
   await tm._poll(task);
-  assert.equal(task.status, 'failed');
+  assert.equal(task.status, 'reconcile');
   assert.match(task.error, /远端任务不存在或已过期/);
 
   const task2 = tm._find(draft.id);
   task2.status = 'queued';
   task2.remoteId = '401-case';
   await tm._poll(task2);
-  assert.equal(task2.status, 'failed');
+  assert.equal(task2.status, 'reconcile');
   assert.match(task2.error, /网关鉴权失败/);
 });
 
@@ -594,7 +594,7 @@ test('[#7] 旧的 media.refImage 迁移成 media.refImages[]', (t) => {
   assert.equal(media.refImages[0].url, 'https://cdn.test/old.png');
 });
 
-test('[#7] 退出时停在 submitting 的任务按有无 remoteId 恢复成 failed / queued', (t) => {
+test('[#7] 退出时停在 submitting 的任务按有无 remoteId 恢复成 reconcile / queued', (t) => {
   const dir = tmpDir('vs-store-');
   t.after(() => rmDir(dir));
   const storeFile = path.join(dir, 'tasks.json');
@@ -612,7 +612,7 @@ test('[#7] 退出时停在 submitting 的任务按有无 remoteId 恢复成 fail
   t.after(() => { if (tm._saveTimer) { clearTimeout(tm._saveTimer); tm._saveTimer = null; } });
 
   const lost = tm._find('sub-no-remote');
-  assert.equal(lost.status, 'failed');
+  assert.equal(lost.status, 'reconcile');
   assert.match(lost.error, /应用在提交过程中退出/);
 
   const alive = tm._find('sub-with-remote');
@@ -739,4 +739,34 @@ test('[#8] 下载进行中删除片段不会留下孤儿文件', async (t) => {
   assert.equal(ok, false);
   assert.equal(task.videoPath, '');
   assert.deepEqual(fs.readdirSync(videoDir), [], '不该留下 .part 或正式文件');
+});
+
+test('本地无法写入提交标记时不能向网关发单', async (t) => {
+  const stub = installFetch(() => jsonResponse({ task_id: 'unexpected' }));
+  t.after(stub.restore);
+  const { tm, dir, cleanup } = makeManager();
+  t.after(cleanup);
+  const task = tm.create({ model: 'minimax-h3', prompt: 'test' });
+  tm.storeFile = path.join(dir, 'missing-parent', 'tasks.json');
+  const result = await tm.submit(task.id);
+  assert.equal(result.status, 'failed');
+  assert.equal(stub.calls.length, 0);
+});
+
+test('不明确的远端状态与连续十次查询失败都不能触发重新生成', async (t) => {
+  const stub = installFetch(() => { throw new Error('test offline'); });
+  t.after(stub.restore);
+  const { tm, cleanup } = makeManager();
+  t.after(cleanup);
+  const task = tm._find(tm.create({ model: 'minimax-h3', prompt: 'test' }).id);
+  task.status = 'queued';
+  task.remoteId = 'saved-id';
+  tm._applyRemote(task, { status: 'unknown' });
+  assert.equal(task.status, 'reconcile');
+  tm.resumeQuery(task.id);
+  for (let n = 0; n < 10; n++) await tm._poll(task);
+  assert.equal(task.status, 'reconcile');
+  assert.equal(task.remoteId, 'saved-id');
+  assert.equal((await tm.submit(task.id)).status, 'reconcile');
+  assert.deepEqual(stub.calls.map(x => x.method), Array(10).fill('GET'));
 });

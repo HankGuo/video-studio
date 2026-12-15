@@ -7,7 +7,7 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const MODE_LABEL = { text: '文生视频', image: '图生视频', reference: '参考生视频', edit: '视频编辑' };
 const STATUS_LABEL = {
   draft: '草稿', submitting: '提交中', queued: '排队中', running: '生成中',
-  succeeded: '已完成', failed: '失败', cancelled: '已取消', expired: '已过期',
+  reconcile: '待核账', succeeded: '已完成', failed: '失败', cancelled: '已取消', expired: '已过期',
 };
 const DEFAULT_MODEL = 'minimax-h3';
 const QUICK_DURATIONS = [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
@@ -301,6 +301,7 @@ const WALL_FILTERS = [
   { key: 'all', label: '全部' },
   { key: 'active', label: '进行中' },
   { key: 'succeeded', label: '已完成' },
+  { key: 'reconcile', label: '待核账' },
   { key: 'failed', label: '未成功' },
 ];
 const ACTIVE_STATUSES = ['submitting', 'queued', 'running'];
@@ -312,6 +313,7 @@ function wallInGroup(t, key) {
   switch (key) {
     case 'active': return ACTIVE_STATUSES.includes(t.status);
     case 'succeeded': return t.status === 'succeeded';
+    case 'reconcile': return t.status === 'reconcile';
     case 'failed': return t.status === 'failed' || t.status === 'cancelled' || t.status === 'expired';
     default: return true;
   }
@@ -596,6 +598,7 @@ function closeWorkModal() {
 function emptyHtml() {
   // 空态有两种语义：还没有第一单，和「这一单已下达、可以再开一单了」
   const started = state.tasks.length > 0;
+  const checkOrder = state.tasks.some((task) => task.status === 'reconcile');
   return `
     <div class="empty-state">
       <div class="empty-mark">
@@ -609,8 +612,8 @@ function emptyHtml() {
           <path d="M39.5 20.4v7.2" class="mk-stroke-mute" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
       </div>
-      <h2>${started ? '这一单已下达' : '从第一段视频开始'}</h2>
-      <p>${started
+      <h2>${checkOrder ? '有任务待核账' : started ? '这一单已下达' : '从第一段视频开始'}</h2>
+      <p>${checkOrder ? '请先在作品墙核对原单，确认是否已计费。' : started
         ? '作品已经挂到作品墙，生成进度在那里实时更新。想再出一段，就再开一张工单。'
         : '创作台一次只配一段：选好模型、填上提示词与参数，提交后作品会挂到作品墙。'}</p>
       <button class="btn btn-primary" data-action="new">${ICONS.plus}${started ? '再开一单' : '新建工单'}</button>
@@ -648,6 +651,9 @@ function readonlyHtml(t) {
           <div class="detail-sub">${escapeHtml(t.model)} · ${MODE_LABEL[t.mode] || t.mode} · ${escapeHtml(metaLine(t))} · 创建于 ${fmtTime(t.createdAt)}</div>
         </div>
         <div class="detail-actions">
+          ${t.status === 'reconcile' && t.remoteId
+            ? `<button class="btn btn-primary" data-action="resume-query">${ICONS.refresh}仅查询原单</button>`
+            : ''}
           ${t.status === 'failed'
             // 只有 failed 能回到编辑器：main/tasks.js 的 update() 只放行 draft / failed
             ? `<button class="btn btn-primary" data-action="credit">${ICONS.refresh}重新编辑</button>
@@ -658,6 +664,9 @@ function readonlyHtml(t) {
       <div class="meta-grid">
         <div class="meta-row"><span class="meta-key">提示词</span><span class="meta-val">${escapeHtml(t.prompt || '（无）')}</span></div>
         <div class="meta-row"><span class="meta-key">远程任务</span><span class="meta-val mono">${escapeHtml(t.remoteId || '—')}</span></div>
+        ${t.status === 'reconcile' && t.submittedAt
+          ? `<div class="meta-row"><span class="meta-key">发起时间</span><span class="meta-val">${fmtTime(t.submittedAt)}</span></div>`
+          : ''}
         ${t.error ? `<div class="meta-row"><span class="meta-key">错误信息</span><span class="meta-val" style="color:var(--bad)">${escapeHtml(t.error)}</span></div>` : ''}
       </div>
     </div>`;
@@ -1285,6 +1294,8 @@ async function newTask() {
 }
 
 async function duplicateTask(id) {
+  if (getTask(id)?.status === 'reconcile' &&
+      !window.confirm('原单可能已计费。请先在控制台核对，再决定是否复制为新草稿。继续复制？')) return;
   try {
     const task = await studio.duplicateTask(id);
     mergeTask(task);
@@ -1298,6 +1309,8 @@ async function duplicateTask(id) {
 
 async function removeTask(id) {
   const t = getTask(id);
+  if (t?.status === 'reconcile' &&
+      !window.confirm('删除本地记录不会取消远程生成，且会丢失核账信息。确定删除？')) return;
   if (t && t.videoPath) {
     const okDel = window.confirm('删除该片段会同时删除已下载到本地的视频文件，且不可恢复。确定删除？');
     if (!okDel) return;
@@ -1311,6 +1324,18 @@ async function removeTask(id) {
     renderDetail(true);
   } catch (err) {
     showToast(err.message, 'error');
+  }
+}
+
+function showSubmissionStatus(task) {
+  if (task.status === 'reconcile') {
+    state.filter = 'reconcile';
+    renderWall(true);
+    showToast('结果待核账，请先核对原单，避免重复计费', 'error');
+  } else {
+    state.filter = 'all';
+    renderWall(true);
+    showToast('已提交，去作品墙看进度', 'success');
   }
 }
 
@@ -1336,7 +1361,7 @@ async function submitOne(id) {
       // 提交成功就跳到作品墙看进度：用户不点「作品墙」按钮就看不到自己刚提交的东西，
       // 干等的人很容易以为「是不是卡了？再点一次？」
       switchTab('wall');
-      showToast('已提交，去作品墙看进度', 'success');
+      showSubmissionStatus(submitted);
     }
   } catch (err) {
     showToast(err.message, 'error');
@@ -1387,7 +1412,7 @@ async function handleDetailAction(t, action, btn) {
           finishOrder(t.id);
           // 提交成功跳到作品墙：避免「以为没反应再点一次」
           switchTab('wall');
-          showToast('已提交，去作品墙看进度', 'success');
+          showSubmissionStatus(submitted);
         }
       } catch (err) {
         showToast(err.message, 'error');
@@ -1427,6 +1452,16 @@ async function handleDetailAction(t, action, btn) {
       if (t && t.videoUrl) {
         await navigator.clipboard.writeText(t.videoUrl);
         showToast('远程地址已复制', 'success');
+      }
+      break;
+    case 'resume-query':
+      if (!t || t.status !== 'reconcile' || !t.remoteId) return;
+      try {
+        mergeTask(await studio.resumeQuery(t.id));
+        renderWorkModal(true);
+        showToast('已恢复原单查询，未重新提交', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
       }
       break;
     case 'redownload':

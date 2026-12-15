@@ -4,7 +4,7 @@
 // 每个适配器把统一任务（task + 标准化素材 items）映射为对应协议的请求/响应。
 // items: [{ type:'text', text } | { kind:'image'|'video'|'audio', role, url }]
 // role ∈ first_frame | last_frame | reference_image | reference_video | reference_audio | edit_video
-// query 统一返回 { status, videoUrl, error }，status ∈ queued|running|succeeded|failed|cancelled|expired
+// query 统一返回 { status, videoUrl, error }，status ∈ queued|running|succeeded|failed|cancelled|expired|unknown
 
 const { APP_URL } = require('./oauth');
 
@@ -26,6 +26,7 @@ async function requestJson(settings, method, path, body, extraHeaders, timeoutMs
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 30000);
   let res;
+  let text;
   try {
     res = await fetch(joinUrl(settings.endpoint, path), {
       method,
@@ -33,6 +34,7 @@ async function requestJson(settings, method, path, body, extraHeaders, timeoutMs
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
     });
+    text = await res.text();
   } catch (err) {
     if (err.name === 'AbortError') {
       const e = new Error(`网关请求超时（${Math.round((timeoutMs || 30000) / 1000)}s），请检查网络或稍后重试`);
@@ -43,7 +45,6 @@ async function requestJson(settings, method, path, body, extraHeaders, timeoutMs
   } finally {
     clearTimeout(timer);
   }
-  const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok || (data && (data.type === 'error' || data.error))) {
@@ -81,9 +82,8 @@ function normalizeDashscope(status) {
     case 'RUNNING': return 'running';
     case 'SUCCEEDED': return 'succeeded';
     case 'CANCELED': return 'cancelled';
-    case 'FAILED':
-    case 'UNKNOWN':
-    default: return 'failed';
+    case 'FAILED': return 'failed';
+    default: return 'unknown';
   }
 }
 
@@ -316,7 +316,7 @@ const ADAPTERS = {
 
 function klingResult(data) {
   const statusMap = { submitted: 'queued', processing: 'running', succeeded: 'succeeded', failed: 'failed' };
-  const status = statusMap[data && data.status] || 'running';
+  const status = statusMap[data && data.status] || 'unknown';
   let videoUrl = '';
   const list = Array.isArray(data && data.data) ? data.data : [];
   for (const entry of list) {

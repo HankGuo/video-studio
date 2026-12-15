@@ -10,6 +10,10 @@ const { findModel, DEFAULT_MODEL } = require('./models');
 
 const POLL_MS = 4000;
 const TICK_MS = 1500;
+// Only unambiguous request rejections can be retried without reconciliation.
+// A timeout, missing receipt or 5xx may hide an accepted, billable job.
+const REJECTED = new Set([400, 401, 402, 403, 404, 405, 413, 415, 422, 429]);
+const CHECK_ORDER = '请先在网关控制台核对原单和账单，避免重复计费。';
 const IMAGE_MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -92,8 +96,8 @@ class TaskManager extends EventEmitter {
         if (t.remoteId) {
           t.status = 'queued';
         } else {
-          t.status = 'failed';
-          t.error = '应用在提交过程中退出，请重新提交';
+          t.status = 'reconcile';
+          t.error = '应用在提交过程中退出，未收到任务号。' + CHECK_ORDER;
         }
       }
       if (t.status === 'succeeded' && !t.videoPath && t.videoUrl) {
@@ -137,13 +141,23 @@ class TaskManager extends EventEmitter {
 
   _persist() {
     const payload = JSON.stringify({ tasks: this.list() }, null, 2);
-    fs.writeFileSync(this.storeFile, payload);
+    // A crash during a direct rewrite would also destroy older receipts.
+    const tmp = this.storeFile + '.' + crypto.randomUUID() + '.tmp';
+    try {
+      fs.writeFileSync(tmp, payload, { flag: 'wx', mode: 0o600 });
+      fs.renameSync(tmp, this.storeFile);
+    } finally {
+      try { fs.unlinkSync(tmp); } catch { /* already renamed */ }
+    }
   }
 
   _changed() {
     this.emit('changed', this.list());
     if (this._saveTimer) clearTimeout(this._saveTimer);
-    this._saveTimer = setTimeout(() => this._persist(), 300);
+    this._saveTimer = setTimeout(() => {
+      this._saveTimer = null;
+      try { this._persist(); } catch (err) { console.error('任务存档失败：', err.code); }
+    }, 300);
   }
 
   create(config) {
@@ -259,6 +273,10 @@ class TaskManager extends EventEmitter {
     if (task.status !== 'draft' && task.status !== 'failed') return this._public(task);
     task.status = 'submitting';
     task.error = '';
+    task.remoteId = ''; // A retry must never inherit the previous receipt.
+    task.submittedAt = 0;
+    task.noUrlPolls = 0;
+    let dispatched = false;
     task.updatedAt = now();
     this._changed();
     try {
@@ -269,16 +287,43 @@ class TaskManager extends EventEmitter {
       if (!model) throw new Error(`模型 ${task.model} 已从目录下线，请复制为新片段后重新选择模型`);
       const adapter = adapterFor(model.protocol);
       const items = await this._buildItems(task);
-      task.remoteId = await adapter.submit(this.getSettings(), task, items);
-      task.status = 'queued';
+      const settings = this.getSettings();
+      if (!settings.apiKey) throw new Error('请先配置 API Key');
+      // The write-ahead marker MUST be persisted before dispatch, not on a
+      // debounce timer: a restart may otherwise turn a paid request into a draft.
       task.submittedAt = now();
+      this.flush();
+      dispatched = true;
+      task.remoteId = await adapter.submit(settings, task, items);
+      task.status = 'queued';
       task._nextPoll = 0;
       task._pollErrors = 0;
-      task._emptyResults = 0;
+      this.flush(); // Preserve a known remote ID immediately, even on a fast exit.
     } catch (err) {
-      task.status = 'failed';
-      task.error = err.message;
+      if (dispatched && !REJECTED.has(err.httpStatus)) {
+        task.status = 'reconcile';
+        task.error = (task.remoteId ? '已收到任务号，但本地存档未完成。' : '未确认网关是否已接单。') + CHECK_ORDER;
+      } else {
+        task.status = 'failed';
+        task.error = err.message;
+      }
     }
+    task.updatedAt = now();
+    this._changed();
+    return this._public(task);
+  }
+
+  resumeQuery(id) {
+    const task = this._find(id);
+    if (!task || task.status !== 'reconcile' || !task.remoteId) {
+      throw new Error('没有可恢复查询的远程任务号');
+    }
+    // No call to submit() here, not even if the lookup eventually fails.
+    task.status = 'queued';
+    task.error = '';
+    task._pollErrors = 0;
+    task._nextPoll = 0;
+    task.noUrlPolls = 0;
     task.updatedAt = now();
     this._changed();
     return this._public(task);
@@ -373,8 +418,8 @@ class TaskManager extends EventEmitter {
         terminal = `网关持续不可达（已重试 ${task._pollErrors} 次）：${err.message}`;
       }
       if (terminal) {
-        task.status = 'failed';
-        task.error = terminal;
+        task.status = 'reconcile';
+        task.error = terminal + '。查询中断不代表生成失败。' + CHECK_ORDER;
         task.updatedAt = now();
         this._changed();
       }
@@ -386,6 +431,13 @@ class TaskManager extends EventEmitter {
   _applyRemote(task, remote) {
     const status = remote.status;
     let dirty = false;
+    if (!['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired'].includes(status)) {
+      task.status = 'reconcile';
+      task.error = '网关返回了无法判断的任务状态。' + CHECK_ORDER;
+      task.updatedAt = now();
+      this._changed();
+      return;
+    }
     if ((status === 'queued' || status === 'running') && task.status !== status) {
       task.status = status;
       dirty = true;
@@ -396,10 +448,11 @@ class TaskManager extends EventEmitter {
         task.noUrlPolls = (task.noUrlPolls || 0) + 1;
         if (task.noUrlPolls <= 6) {
           task._nextPoll = now() + POLL_MS;
+          this._changed();
           return;
         }
-        task.status = 'failed';
-        task.error = '网关已标记完成但未返回视频地址，请到词元跳动控制台核对后重试';
+        task.status = 'reconcile';
+        task.error = '网关已标记完成但未返回视频地址。' + CHECK_ORDER;
         task.updatedAt = now();
         this._changed();
         return;

@@ -93,6 +93,7 @@ window.studio = {
   removeTask: (id) => api(`/api/tasks/${id}`, { method: 'DELETE' }),
   submitTask: (id) => api(`/api/tasks/${id}/submit`, { method: 'POST', body: '{}' }),
   submitAllTasks: () => api('/api/tasks/submit-all', { method: 'POST', body: '{}' }),
+  resumeQuery: (id) => api(`/api/tasks/${id}/resume-query`, { method: 'POST', body: '{}' }),
   redownloadTask: (id) => api(`/api/tasks/${id}/redownload`, { method: 'POST', body: '{}' }),
 
   pickMedia: (kind) => pickAndUpload(kind),

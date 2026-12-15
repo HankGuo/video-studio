@@ -75,10 +75,10 @@ test('[#13] normalizeDashscope() 把阿里系状态映射到统一状态', () =>
   assert.equal(internals.normalizeDashscope('SUCCEEDED'), 'succeeded');
   assert.equal(internals.normalizeDashscope('CANCELED'), 'cancelled');
   assert.equal(internals.normalizeDashscope('FAILED'), 'failed');
-  assert.equal(internals.normalizeDashscope('UNKNOWN'), 'failed');
-  assert.equal(internals.normalizeDashscope('随便写的状态'), 'failed');
-  assert.equal(internals.normalizeDashscope(undefined), 'failed');
-  assert.equal(internals.normalizeDashscope(null), 'failed');
+  assert.equal(internals.normalizeDashscope('UNKNOWN'), 'unknown');
+  assert.equal(internals.normalizeDashscope('随便写的状态'), 'unknown');
+  assert.equal(internals.normalizeDashscope(undefined), 'unknown');
+  assert.equal(internals.normalizeDashscope(null), 'unknown');
 });
 
 test('[#13] wan3 / happyhorse 的查询把阿里系状态映射成统一状态', async (t) => {
@@ -133,9 +133,9 @@ test('[#14] klingResult() 把可灵响应归一成统一形状', () => {
   });
   assert.equal(noVideo.videoUrl, '');
 
-  // 未知状态兜底成 running，空数据不炸
-  assert.equal(internals.klingResult(null).status, 'running');
-  assert.equal(internals.klingResult({}).status, 'running');
+  // 未知状态留待核账，空数据不炸
+  assert.equal(internals.klingResult(null).status, 'unknown');
+  assert.equal(internals.klingResult({}).status, 'unknown');
   assert.equal(internals.klingResult({}).videoUrl, '');
   assert.equal(internals.klingResult({}).error, '');
 });
