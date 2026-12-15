@@ -327,7 +327,7 @@ function wallTasks() {
    刻意不含 updatedAt —— 每轮轮询都会改它，含进去等于没有签名 */
 function cardSig(t) {
   return [t.id, t.status, t.mode, t.model, t.duration, t.resolution, t.ratio, t.audio,
-    t.prompt, t.videoPath, t.downloadError, t.error, t.createdAt, t.submittedAt].join('\u0001');
+    t.prompt, t.videoPath, t.downloadError, t.error, t.createdAt, t.submittedAt, t.attempts?.length].join('\u0001');
 }
 
 function renderWallFilters(works) {
@@ -558,9 +558,17 @@ function renderDetail(force = false) {
    全项目只有这一处放 <video controls>，作品墙上的是静音抽帧封面 */
 
 function modalBodyHtml(t) {
-  if (t.status === 'succeeded') return playerHtml(t);
-  if (ACTIVE_STATUSES.includes(t.status)) return progressHtml(t);
-  return readonlyHtml(t);
+  const body = t.status === 'succeeded' ? playerHtml(t)
+    : ACTIVE_STATUSES.includes(t.status) ? progressHtml(t) : readonlyHtml(t);
+  if (!t.submittedAt && !t.attempts?.length) return body;
+  const estimate = t.attempts?.at(-1)?.estimateMicros;
+  const cost = Number.isSafeInteger(estimate)
+    ? `目录预估 ¥${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 }).format(estimate / 1_000_000)}`
+    : '无可核对的目录预估';
+  return body + `<div class="detail-inner">
+    <div class="detail-actions"><a class="btn btn-ghost" href="/api/tasks/${encodeURIComponent(t.id)}/receipt" download>下载生成回执</a></div>
+    <p class="detail-sub">${cost} · 实扣未核验，以网关账单为准。回执不含提示词、素材与下载地址。</p>
+  </div>`;
 }
 
 function renderWorkModal(force = false) {
@@ -779,18 +787,13 @@ function tagRowHtml(m) {
   return `<span class="tag-row">${tags.join('')}</span>`;
 }
 
-/* 费用预估：按秒计费的模型用 单价 × 时长 直接算；智能时长只报单价；token 计费提示浮动 */
+/* 与提交回执共用同一份估算规则。不明确时只展示以账单为准，不猜金额。 */
 function costEstimate(t, model, patch = {}) {
-  const { unit, cells } = parsePricing(model.pricing, model.resolutions);
-  if (!cells.length) return '';
-  if (unit !== '/秒') return '按 token 计费，费用随输出浮动';
-  const resolution = String(patch.resolution ?? t.resolution).toUpperCase();
-  const duration = patch.duration !== undefined ? Number(patch.duration) : Number(t.duration);
-  const cell = cells.find((c) => c.res === resolution);
-  if (!cell) return '';
-  if (duration === -1) return `¥${cell.price}/秒 · 智能时长`;
-  if (!duration) return `¥${cell.price}/秒`;
-  return `预估 ≈ ¥${(cell.price * duration).toFixed(2)}`;
+  const estimate = window.studioEstimateCost({
+    ...t, ...patch, duration: Number(patch.duration ?? t.duration),
+  }, model);
+  if (estimate === null) return model.pricing ? '费用以网关账单为准' : '';
+  return `目录预估 ≈ ¥${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 }).format(estimate / 1_000_000)}`;
 }
 
 function updateCostEstimate(patch = {}) {

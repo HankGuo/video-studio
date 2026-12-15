@@ -7,6 +7,7 @@ const { EventEmitter } = require('events');
 const { Readable } = require('stream');
 const { adapterFor } = require('./protocols');
 const { findModel, DEFAULT_MODEL } = require('./models');
+const { currentAttempt, makeAttempt, trackAttempt, receiptOf } = require('./receipt');
 
 const POLL_MS = 4000;
 const TICK_MS = 1500;
@@ -100,6 +101,7 @@ class TaskManager extends EventEmitter {
           t.error = '应用在提交过程中退出，未收到任务号。' + CHECK_ORDER;
         }
       }
+      trackAttempt(t);
       if (t.status === 'succeeded' && !t.videoPath && t.videoUrl) {
         this._download(t, t.videoUrl); // 上次没下完的视频补下（URL 24h 内有效）
       }
@@ -139,6 +141,11 @@ class TaskManager extends EventEmitter {
     return this.tasks.map((t) => this._public(t));
   }
 
+  receipt(id) {
+    const task = this._find(id);
+    return task ? receiptOf(task) : null;
+  }
+
   _persist() {
     const payload = JSON.stringify({ tasks: this.list() }, null, 2);
     // A crash during a direct rewrite would also destroy older receipts.
@@ -152,6 +159,7 @@ class TaskManager extends EventEmitter {
   }
 
   _changed() {
+    for (const task of this.tasks) trackAttempt(task);
     this.emit('changed', this.list());
     if (this._saveTimer) clearTimeout(this._saveTimer);
     this._saveTimer = setTimeout(() => {
@@ -271,6 +279,8 @@ class TaskManager extends EventEmitter {
     const task = this._find(id);
     if (!task) throw new Error('片段不存在');
     if (task.status !== 'draft' && task.status !== 'failed') return this._public(task);
+    // Freeze earlier attempts before edit/retry changes the top-level job.
+    if (task.submittedAt && !currentAttempt(task)) task.attempts = [makeAttempt(task)];
     task.status = 'submitting';
     task.error = '';
     task.remoteId = ''; // A retry must never inherit the previous receipt.
@@ -291,15 +301,22 @@ class TaskManager extends EventEmitter {
       if (!settings.apiKey) throw new Error('请先配置 API Key');
       // The write-ahead marker MUST be persisted before dispatch, not on a
       // debounce timer: a restart may otherwise turn a paid request into a draft.
-      task.submittedAt = now();
-      this.flush();
+      const previous = currentAttempt(task);
+      task.submittedAt = Math.max(now(), previous ? previous.started + 1 : 0);
+      (task.attempts ||= []).push(makeAttempt(task, model));
+      this._persist();
       dispatched = true;
       task.remoteId = await adapter.submit(settings, task, items);
       task.status = 'queued';
       task._nextPoll = 0;
       task._pollErrors = 0;
-      this.flush(); // Preserve a known remote ID immediately, even on a fast exit.
+      trackAttempt(task);
+      this._persist(); // Preserve a known remote ID immediately, even on a fast exit.
     } catch (err) {
+      if (!dispatched && task.submittedAt) {
+        task.attempts.pop();
+        task.submittedAt = 0;
+      }
       if (dispatched && !REJECTED.has(err.httpStatus)) {
         task.status = 'reconcile';
         task.error = (task.remoteId ? '已收到任务号，但本地存档未完成。' : '未确认网关是否已接单。') + CHECK_ORDER;

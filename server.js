@@ -501,6 +501,18 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
       req.on('close', () => sseClients.delete(res));
       return;
     }
+    const receiptPath = /^\/api\/tasks\/([\w-]+)\/receipt$/.exec(url.pathname);
+    if (req.method === 'GET' && receiptPath) {
+      const receipt = tasks.receipt(receiptPath[1]);
+      if (!receipt) return sendJson(res, 404, fail(new Error('没有已提交的片段回执')));
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="video-studio-${receiptPath[1]}-receipt.json"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(JSON.stringify(receipt, null, 2) + '\n');
+    }
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/upload') handleUpload(req, res, url);
       else handleApi(req, res, url);
