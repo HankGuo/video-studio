@@ -19,6 +19,8 @@ const { TaskManager } = require('./main/tasks');
 const { testConnection } = require('./main/protocols');
 const { listModels, setRemoteCache } = require('./main/models');
 const { startAuthorization } = require('./main/oauth');
+const { planIncrementalRender } = require('./core/diff-engine');
+const { createDefaultRegistry } = require('./providers/registry');
 
 const ROOT = __dirname;
 const RENDERER_DIR = path.join(ROOT, 'renderer');
@@ -151,6 +153,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
   });
   const boards = new BoardStore(path.join(store, 'boards.json'), tasks);
   const deliver = deliveryHandler(boards,tasks);
+  const providers = createDefaultRegistry({ getSettings: () => settings.get() });
   const uploadDir = path.join(store, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
   tasks.start();
@@ -415,6 +418,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
 
     'GET /api/models': () => listModels(),
     'POST /api/models/sync': () => syncModels(),
+    'GET /api/providers': () => providers.list(),
 
     'POST /api/oauth/connect': () => connectTokenDance(),
     'POST /api/oauth/cancel': () => {
@@ -427,6 +431,16 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     'GET /api/boards': () => boards.get(),
     'PUT /api/boards': (body) => boards.save(body),
     'POST /api/boards/draft': (body) => boards.draft(body),
+    'POST /api/storyboard/diff-plan': (body) => {
+      const payload = body && typeof body === 'object' ? body : {};
+      let storyboard = payload.storyboard;
+      if (!storyboard && payload.projectId) {
+        storyboard = boards.get().projects.find((p) => p.id === payload.projectId);
+        if (!storyboard) throw new Error('找不到分镜项目');
+      }
+      if (!storyboard) throw new Error('请提供 storyboard 或 projectId');
+      return planIncrementalRender(storyboard, payload.cacheIndex || {});
+    },
 
     'GET /api/tasks': () => tasks.list(),
     'POST /api/tasks': (body) => tasks.create(body || {}),
@@ -552,7 +566,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     server.listen(port, '127.0.0.1', async () => {
       const address = server.address();
       const url = `http://127.0.0.1:${address.port}`;
-      resolve({ server, url, port: address.port, store, tasks, settings });
+      resolve({ server, url, port: address.port, store, tasks, settings, providers });
     });
   });
 }

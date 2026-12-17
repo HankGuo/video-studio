@@ -19,7 +19,9 @@ directories:
 # 运行时零依赖：打包内容里没有 node_modules，就是这几百行源码
 files:
   - server.js
+  - core/**
   - main/**
+  - providers/**
   - renderer/**
   - desktop/**
   - assets/icon.png

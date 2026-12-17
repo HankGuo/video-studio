@@ -75,7 +75,8 @@ Node.js 18+，创作台无需第三方运行时依赖；本机 MP4 合成另需 
 - [你的数据](#你的数据)
 - [已知约束](#已知约束)
 - [从源码运行](#从源码运行)
-- [打包（开发者向）](#打包开发者向)
+- [打包与自动发布（开发者向）](#打包与自动发布开发者向)
+- [模块化引擎与远端 Provider 扩展](#模块化引擎与远端-provider-扩展)
 - [技术说明：桌面版是怎么来的](#技术说明桌面版是怎么来的)
 - [v0.2.1 修复说明](#v021-修复说明)
 - [反馈与吐槽](#反馈与吐槽)
@@ -233,27 +234,55 @@ npm start
 
 ---
 
-## 打包（开发者向）
+## 打包与自动发布（开发者向）
 
 `npm install` 装上 `electron` + `electron-builder`（仅 devDependencies），然后：
 
 ```bash
-npm test              # 接口自测
+npm test              # 接口自测与单元测试
 npm run pack:mac      # 打 macOS 包（arm64 + x64，zip 格式，ad-hoc 签名）
 npm run pack:win      # 打 Windows 包（NSIS 安装向导 + 绿色 zip，x64）
 npm run pack:linux    # 打 Linux 包（AppImage，x64 + arm64）
 ```
 
-一台 macOS 机器可以交叉打出三平台产物。详细配置见 `electron-builder.yml`，其中：
+### GitHub Actions 跨平台自动发布（`.github/workflows/release.yml`）
+
+推送符合 `v*.*.*` 格式的 Tag（或手动触发 `workflow_dispatch`）即可走三阶段自动化发布流水线，无需在本地运行打包器：
+
+1. **`verify`**：在 `ubuntu-latest` 上运行 `npm ci`、`npm test` 与全仓库 JS 语法检查（`node --check`）。
+2. **`package`**：矩阵并行构建 `macos-latest`（`pack:mac`）、`windows-latest`（`pack:win`）与 `ubuntu-latest`（`pack:linux`）；未配置代码签名密钥（`CSC_LINK` / `WIN_CSC_LINK`）时自动设置 `CSC_IDENTITY_AUTO_DISCOVERY=false`，确保社区无签名 Release 顺利产出。
+3. **`publish`**：汇总三平台产物、生成 `SHA256SUMS.txt` 校验清单，并通过 `softprops/action-gh-release@v2` 创建或更新 GitHub Release。
+
+详细打包配置见 `electron-builder.yml`，其中：
 
 - **产物名固定 ASCII** ——`VideoStudio-${version}-${os}-${arch}.${ext}`，避免下载 URL 被百分号编码成一长串
 - **macOS 签名策略** ——`identity: "-"`（ad-hoc）配合 `hardenedRuntime: false`，避免 library validation 拦截 Electron 自带的库签名
 - **NSIS 配置** ——`oneClick: false` + 允许改安装目录，比一键安装更适合小白
 
-> 国内网络下 Electron 的二进制走 GitHub CDN（`objects.githubusercontent.com`）经常连不上，打包会以 `RequestError` / `The server aborted pending request` 失败。挂上镜像重试即可：
+> 国内网络下 Electron 的二进制走 GitHub CDN（`objects.githubusercontent.com`）经常连不上，本地打包会以 `RequestError` / `The server aborted pending request` 失败。可优先走 GitHub Actions 发布，或挂镜像重试：
 > `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm run pack:mac`
 
-打包脚本在 Release 流水线里可加 `--publish always` 把产物推到 GitHub Releases（设置好 `GH_TOKEN` 即可），配合"检查更新"按钮形成完整闭环。
+---
+
+## 模块化引擎与远端 Provider 扩展
+
+### 增量渲染与断点续跑引擎（`core/diff-engine`）
+
+零依赖、无 UI 的分镜增量规划与状态机模块，供脚本、CI 或服务端直接调用：
+
+- **`core/diff-engine/hash.js`**：稳定字典序 JSON 序列化（`canonicalStringify`）与确定性 SHA-256 内容寻址哈希，覆盖全片视觉设定（`visualBrief` / `look`）及单镜字段（台词/脚本、提示词、语音/音量、字幕、模型/Provider 配置、剪辑入出点与构图参数、上游镜头依赖哈希）。
+- **`core/diff-engine/dag.js`**：依赖图拓扑排序与脏节点规划（`planIncrementalRender(storyboard, cacheIndex)`），输出 `dirtyNodes`、`reusedNodes` 与 `cacheHitRate`。修改 10 镜分镜中单个独立镜头的 1 句台词，仅使该镜头失效（90% 复用）；修改全片设定或上游引用镜头时，精确失效其下游影响锥。
+- **`core/diff-engine/state-machine.js`**：可序列化断点状态机（`pending -> running -> cached | failed`），`resume()` 自动跳过已 `cached` 哈希并仅重试 `pending`/`failed` 脏节点，checkpoint JSON 支持原子落盘与崩溃重启恢复。
+- **只读预览端点**：本地服务暴露 `POST /api/storyboard/diff-plan`，接收 `{ storyboard, cacheIndex }` 或 `{ projectId, cacheIndex }` 返回增量计划，不改写任何分镜或任务数据。
+
+### 可插拔 `VideoProvider` 与 ComfyUI 远端适配器（`providers/`）
+
+保持原有 TokenDance 网关与 `server.js` 100% 兼容的同时，抽象出厂商中立的远端视频生成接口（严格远端 HTTP，不做任何本机 GPU 推理）：
+
+- **`providers/base.js`**：统一 `VideoProvider` 契约（`id`、`name`、`capabilities`、`submitJob(req)`、`pollJob(jobId)`、`fetchArtifact(jobId)`、`healthCheck()`）。
+- **`providers/tokendance.js`**：桥接现有 `main/protocols.js` 多协议网关，兼容全部内置与同步模型。
+- **`providers/comfyui.js`**：对接远端 GPU **ComfyUI Headless API**（`POST /prompt`、`GET /history/{prompt_id}`、`GET /view`、`GET /system_stats`），支持工作流模板占位符替换（`{{prompt}}` / `{{seed}}` / `{{width}}` / `{{height}}` / `{{frames}}`）、可选 Bearer/API Key 请求头与可配置超时。
+- **`providers/registry.js`**：Provider 注册表（默认注册 `tokendance` 与 `comfyui`），服务端提供只读查询 `GET /api/providers`。
 
 ---
 
