@@ -5,12 +5,12 @@
 **Plan a short film, retake one shot, hand off the cut.** Set a shared visual brief, review multiple takes per shot and export a picture-only OpenTimelineIO rough cut. No key is needed to plan. Rendering a new take requires a configured TokenDance gateway and may incur charges.
 
 ```sh
-git clone --branch release-readiness/2026-12-15 https://github.com/HankGuo/video-studio.git
+git clone --branch main https://github.com/HankGuo/video-studio.git
 cd video-studio
 npm start
 ```
 
-Node.js 18+，创作台无需第三方运行时依赖；本机 MP4 合成另需 FFmpeg 和 ffprobe。**分镜台为本分支源码预览，不在下方 v0.2.1 安装包里。** 首次打开可直接修改「山谷寄来的信」三镜示例。插画是本地示意素材，不是生成效果。
+Node.js 18+，创作台无需第三方运行时依赖；本机 MP4 合成另需 FFmpeg 和 ffprobe。**分镜台与成片交付台可从当前 `main` 源码使用；下方 v0.2.1 安装包只有单片段创作台，不包含这些功能。** 首次打开可直接修改「山谷寄来的信」三镜示例。插画是本地示意素材，不是生成效果。
 
 **已有素材？无需账号。** 分镜台 → 成片交付 · MP4 → 导入原片，逐镜修剪或取景，加字幕与配乐，下载成片和可恢复的剪辑单。[操作和限制](docs/delivery.md)
 
@@ -220,7 +220,7 @@ AppImage 需要先 `chmod +x` 然后双击；首次运行会自动注册为可�
 唯一前置依赖是 **Node.js 18 或更高版本**（[下载地址](https://nodejs.org/)）。运行时**零第三方依赖、零构建步骤**，`npm install` 只是为了打安装包。
 
 ```bash
-git clone --branch release-readiness/2026-12-15 https://github.com/HankGuo/video-studio.git
+git clone --branch main https://github.com/HankGuo/video-studio.git
 cd video-studio
 npm start
 ```
