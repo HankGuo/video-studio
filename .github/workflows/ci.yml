@@ -64,3 +64,28 @@ jobs:
             fi
           done < <(find . -name '*.js' -not -path './node_modules/*' -not -path './.git/*')
           exit $failed
+
+  browser:
+    name: Storyboard, delivery and receipt E2E
+    # Pin the runner image supported by this Playwright release.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Install browser and media dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/studio-browser" --ignore-scripts playwright@1.57.0
+          "$RUNNER_TEMP/studio-browser/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Run Chromium against the actual local studio
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/studio-browser/node_modules/playwright"
+          node test/browser-board.cjs
+          node test/browser-delivery.cjs
+          node test/browser-receipt.cjs
