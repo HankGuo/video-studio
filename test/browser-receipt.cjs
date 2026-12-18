@@ -20,7 +20,7 @@ async function main() {
       posts++;
       return res.end(JSON.stringify(posts === 1 ? {} : { task_id: 'fixture-receipt' }));
     }
-    if (req.url.endsWith('/fixture-receipt')) {
+    if (req.url.endsWith('/fixture-receipt') || req.url.endsWith('/original-accepted')) {
       return res.end(JSON.stringify({ task: { status: 'succeeded', content: { url: endpoint + '/signed-video' } } }));
     }
     if (req.url === '/signed-video') {
@@ -73,6 +73,24 @@ async function main() {
     assert.equal(first.attempts[0].settled_cost, null);
     assert.ok(first.attempts[0].estimated_cost.amount_micros > 0);
     assert.equal(posts, 1);
+    await uncertain.locator('.work-cover').click();
+    const dialogTypes = [];
+    const confirmOriginal = async (dialog) => {
+      dialogTypes.push(dialog.type());
+      if (dialog.type() === 'prompt') await dialog.accept('original-accepted');
+      else await dialog.accept();
+    };
+    page.on('dialog', confirmOriginal);
+    await page.getByRole('button', { name: '核对并关联原单' }).click();
+    await page.getByText('已恢复原单查询，未重新提交').waitFor();
+    page.off('dialog', confirmOriginal);
+    assert.deepEqual(dialogTypes, ['prompt', 'confirm']);
+    await page.keyboard.press('Escape');
+    await uncertain.locator('.badge-succeeded').waitFor();
+    const recovered = await download(uncertain);
+    assert.equal(recovered.attempts[0].remote_task_id, 'original-accepted');
+    assert.equal(recovered.attempts[0].settled_cost_status, 'not_verified');
+    assert.equal(posts, 1); // Even an operator-confirmed recovery never resubmits.
     await create('known');
     await page.locator('[data-filter="all"]').click();
     const completed = page.locator('.work-card').filter({ hasText: 'PRIVATE-PROMPT-known' });

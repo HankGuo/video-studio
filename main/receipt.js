@@ -67,4 +67,4 @@ function receiptOf(task) {
   };
 }
 
-module.exports = { currentAttempt, makeAttempt, trackAttempt, receiptOf, estimateCost };
+module.exports = { currentAttempt, makeAttempt, trackAttempt, receiptOf, estimateCost, identifier };

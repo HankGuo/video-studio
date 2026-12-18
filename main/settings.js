@@ -2,6 +2,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { randomUUID } = require('crypto');
+const { atomicJson } = require('./ledger');
 
 // 出厂默认值（可在应用内修改并保存）
 // 开源版本不内置任何密钥：首次启动请在「设置」中填入你在词元跳动平台的 API Key
@@ -25,7 +27,10 @@ class SettingsStore {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       this.data = { ...DEFAULTS, ...raw };
       this.data.endpoint = normalizeEndpoint(this.data.endpoint) || DEFAULTS.endpoint;
-    } catch { /* 首次启动，使用默认值 */ }
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw new Error('设置文件无法读取，已保留原文件。', { cause: err });
+    }
+    if (this.data.apiKey && !this.data.profileId) this.save({});
   }
 
   get() {
@@ -33,12 +38,14 @@ class SettingsStore {
   }
 
   save(patch) {
-    this.data = {
-      endpoint: normalizeEndpoint(patch.endpoint ?? this.data.endpoint) || DEFAULTS.endpoint,
-      apiKey: String(patch.apiKey ?? this.data.apiKey).trim(),
-    };
+    const endpoint = normalizeEndpoint(patch.endpoint ?? this.data.endpoint) || DEFAULTS.endpoint;
+    const apiKey = String(patch.apiKey ?? this.data.apiKey).trim();
+    const sameCredential = endpoint === this.data.endpoint && apiKey === this.data.apiKey;
+    const profileId = sameCredential && this.data.profileId ? this.data.profileId : randomUUID();
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.data, null, 2));
+    const next = { endpoint, apiKey, profileId };
+    atomicJson(this.file, next);
+    this.data = next;
     return this.get();
   }
 }

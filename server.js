@@ -449,7 +449,7 @@ function createStudio({ port = DEFAULT_PORT, openBrowser = true, reuseExisting =
     'POST /api/tasks/:id/duplicate': (_body, id) => tasks.duplicate(id),
     'DELETE /api/tasks/:id': (_body, id) => { boards.assertDetached(id); return tasks.remove(id); },
     'POST /api/tasks/:id/submit': (_body, id) => tasks.submit(id),
-    'POST /api/tasks/:id/resume-query': (_body, id) => tasks.resumeQuery(id),
+    'POST /api/tasks/:id/resume-query': (body, id) => tasks.resumeQuery(id, body),
     'POST /api/tasks/:id/redownload': (_body, id) => tasks.redownload(id),
 
     'POST /api/reveal': (body) => {

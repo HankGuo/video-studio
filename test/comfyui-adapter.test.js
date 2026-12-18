@@ -301,7 +301,6 @@ test('ComfyUIProvider handles node errors, execution errors, HTTP errors, custom
     endpoint: mock.url,
     apiKey: 'custom-key-99',
     authHeader: 'X-API-Key',
-    timeoutMs: 120,
   });
   await assert.rejects(
     () => provider.submitJob({ prompt: 'test' }),
@@ -319,7 +318,7 @@ test('ComfyUIProvider handles node errors, execution errors, HTTP errors, custom
 
   // Timeout path -> clean COMFYUI_TIMEOUT
   await assert.rejects(
-    () => provider.pollJob('slow-job'),
+    () => provider.pollJob('slow-job', { timeoutMs: 120 }),
     (err) => err.code === 'COMFYUI_TIMEOUT' && err.httpStatus === 0
   );
 

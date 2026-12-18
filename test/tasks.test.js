@@ -20,7 +20,13 @@ const {
   rmDir,
   TaskManager,
 } = require('./helpers');
-const { DEFAULT_MODEL } = require('../main/models');
+const { DEFAULT_MODEL, findModel } = require('../main/models');
+
+function bindFixtureOrder(task) {
+  task.submittedAt = 1;
+  task.attempts = [{ started: 1, status: 'queued', remoteId: task.remoteId,
+    order: { profileId: 'synthetic-profile', protocol: findModel(task.model).protocol } }];
+}
 
 // ---------------------------------------------------------------- #1 create
 
@@ -507,6 +513,7 @@ test('[#6] _poll() 通过网关查询推进任务状态，网络异常按次数�
   const task = tm._find(draft.id);
   task.status = 'queued';
   task.remoteId = 'remote-1';
+  bindFixtureOrder(task);
 
   await tm._poll(task);
   assert.equal(task.status, 'running');
@@ -528,6 +535,7 @@ test('[#6] _poll() 网关返回 404 / 401 时暂停查询并等待核账', async
   const task = tm._find(draft.id);
   task.status = 'queued';
   task.remoteId = '404-case';
+  bindFixtureOrder(task);
 
   await tm._poll(task);
   assert.equal(task.status, 'reconcile');
@@ -594,7 +602,7 @@ test('[#7] 旧的 media.refImage 迁移成 media.refImages[]', (t) => {
   assert.equal(media.refImages[0].url, 'https://cdn.test/old.png');
 });
 
-test('[#7] 退出时停在 submitting 的任务按有无 remoteId 恢复成 reconcile / queued', (t) => {
+test('[#7] 退出时停在 submitting 的旧任务要求核对；有原单配置记录才继续排队', (t) => {
   const dir = tmpDir('vs-store-');
   t.after(() => rmDir(dir));
   const storeFile = path.join(dir, 'tasks.json');
@@ -604,6 +612,8 @@ test('[#7] 退出时停在 submitting 的任务按有无 remoteId 恢复成 reco
       tasks: [
         { id: 'sub-no-remote', status: 'submitting', model: 'minimax-h3', remoteId: '' },
         { id: 'sub-with-remote', status: 'submitting', model: 'minimax-h3', remoteId: 'remote-1' },
+        { id: 'sub-bound', status: 'submitting', model: 'minimax-h3', remoteId: 'remote-bound',
+           submittedAt: 1, attempts: [{ started: 1, status: 'submitting', order: { profileId: 'synthetic' } }] },
       ],
     })
   );
@@ -616,18 +626,17 @@ test('[#7] 退出时停在 submitting 的任务按有无 remoteId 恢复成 reco
   assert.match(lost.error, /应用在提交过程中退出/);
 
   const alive = tm._find('sub-with-remote');
-  assert.equal(alive.status, 'queued');
+  assert.equal(alive.status, 'reconcile');
+  assert.equal(tm._find('sub-bound').status, 'queued');
 });
 
-test('[#7] 损坏的 store 文件不会让进程炸掉，只是任务列表为空', (t) => {
+test('[#7] 损坏的任务账本阻止启动且保留原始字节', (t) => {
   const dir = tmpDir('vs-store-');
   t.after(() => rmDir(dir));
   const storeFile = path.join(dir, 'tasks.json');
   fs.writeFileSync(storeFile, '{ 这不是 JSON');
-
-  const tm = new TaskManager({ storeFile, videoDir: path.join(dir, 'videos'), getSettings: () => ({}) });
-  t.after(() => { if (tm._saveTimer) { clearTimeout(tm._saveTimer); tm._saveTimer = null; } });
-  assert.deepEqual(tm.list(), []);
+  assert.throws(() => new TaskManager({ storeFile, videoDir: path.join(dir, 'videos'), getSettings: () => ({}) }), /保留原始文件/);
+  assert.equal(fs.readFileSync(storeFile, 'utf8'), '{ 这不是 JSON');
 });
 
 test('[#7] flush() 把任务写进 store 文件，重开能读回来', (t) => {
@@ -761,9 +770,10 @@ test('不明确的远端状态与连续十次查询失败都不能触发重新�
   const task = tm._find(tm.create({ model: 'minimax-h3', prompt: 'test' }).id);
   task.status = 'queued';
   task.remoteId = 'saved-id';
+  bindFixtureOrder(task);
   tm._applyRemote(task, { status: 'unknown' });
   assert.equal(task.status, 'reconcile');
-  tm.resumeQuery(task.id);
+  await tm.resumeQuery(task.id);
   for (let n = 0; n < 10; n++) await tm._poll(task);
   assert.equal(task.status, 'reconcile');
   assert.equal(task.remoteId, 'saved-id');

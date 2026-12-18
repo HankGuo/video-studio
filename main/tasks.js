@@ -7,7 +7,8 @@ const { EventEmitter } = require('events');
 const { Readable } = require('stream');
 const { adapterFor } = require('./protocols');
 const { findModel, DEFAULT_MODEL } = require('./models');
-const { currentAttempt, makeAttempt, trackAttempt, receiptOf } = require('./receipt');
+const { atomicJson, readLedger } = require('./ledger');
+const { currentAttempt, makeAttempt, trackAttempt, receiptOf, identifier } = require('./receipt');
 
 const POLL_MS = 4000;
 const TICK_MS = 1500;
@@ -85,20 +86,15 @@ class TaskManager extends EventEmitter {
   }
 
   _load() {
-    try {
-      const raw = JSON.parse(fs.readFileSync(this.storeFile, 'utf8'));
-      this.tasks = Array.isArray(raw.tasks) ? raw.tasks.map(migrateTask) : [];
-    } catch {
-      this.tasks = [];
-    }
+    this.tasks = readLedger(this.storeFile).map(migrateTask);
     // 恢复上次退出时仍在进行中的任务
     for (const t of this.tasks) {
       if (t.status === 'submitting') {
-        if (t.remoteId) {
+        if (t.remoteId && currentAttempt(t)?.order?.profileId) {
           t.status = 'queued';
         } else {
           t.status = 'reconcile';
-          t.error = '应用在提交过程中退出，未收到任务号。' + CHECK_ORDER;
+          t.error = (t.remoteId ? '旧任务需核对原发送账号。' : '应用在提交过程中退出，未收到任务号。') + CHECK_ORDER;
         }
       }
       trackAttempt(t);
@@ -147,15 +143,7 @@ class TaskManager extends EventEmitter {
   }
 
   _persist() {
-    const payload = JSON.stringify({ tasks: this.list() }, null, 2);
-    // A crash during a direct rewrite would also destroy older receipts.
-    const tmp = this.storeFile + '.' + crypto.randomUUID() + '.tmp';
-    try {
-      fs.writeFileSync(tmp, payload, { flag: 'wx', mode: 0o600 });
-      fs.renameSync(tmp, this.storeFile);
-    } finally {
-      try { fs.unlinkSync(tmp); } catch { /* already renamed */ }
-    }
+    atomicJson(this.storeFile, { schema: 1, tasks: this.list() });
   }
 
   _changed() {
@@ -264,6 +252,9 @@ class TaskManager extends EventEmitter {
   remove(id) {
     const idx = this.tasks.findIndex((t) => t.id === id);
     if (idx === -1) return;
+    if (['submitting', 'queued', 'running', 'reconcile'].includes(this.tasks[idx].status)) {
+      throw new Error('进行中或待核账的原单不能删除，请先等待完成或核对。');
+    }
     const [task] = this.tasks.splice(idx, 1);
     // 任务已从列表里清掉，但 _download 还在进行中：标记 _aborted，
     // _download 写完时检查这个标志自己删自己 —— 避免下载完才出现的孤儿文件
@@ -303,7 +294,9 @@ class TaskManager extends EventEmitter {
       // debounce timer: a restart may otherwise turn a paid request into a draft.
       const previous = currentAttempt(task);
       task.submittedAt = Math.max(now(), previous ? previous.started + 1 : 0);
-      (task.attempts ||= []).push(makeAttempt(task, model));
+      const attempt = makeAttempt(task, model);
+      attempt.order = { protocol: model.protocol, profileId: settings.profileId || null, basis: 'captured' };
+      (task.attempts ||= []).push(attempt);
       this._persist();
       dispatched = true;
       task.remoteId = await adapter.submit(settings, task, items);
@@ -330,12 +323,66 @@ class TaskManager extends EventEmitter {
     return this._public(task);
   }
 
-  resumeQuery(id) {
-    const task = this._find(id);
-    if (!task || task.status !== 'reconcile' || !task.remoteId) {
-      throw new Error('没有可恢复查询的远程任务号');
+  orderContext(task) {
+    const settings = this.getSettings();
+    const attempt = currentAttempt(task);
+    if (!attempt?.order?.profileId || attempt.order.profileId !== settings.profileId || !settings.apiKey) {
+      throw Object.assign(new Error('原单的网关账号未确认或已变化。请先核对网关控制台。'), { httpStatus: 410 });
     }
-    // No call to submit() here, not even if the lookup eventually fails.
+    return { settings, adapter: adapterFor(attempt.order.protocol) };
+  }
+
+  async resumeQuery(id, input = {}) {
+    if (!input || typeof input !== 'object') throw new Error('原单确认格式无效');
+    const task = this._find(id);
+    if (!task || task.status !== 'reconcile') throw new Error('没有处于待核账状态的原单');
+    if (task._rechecking || task._polling) throw new Error('原单已在查询中');
+    if (!currentAttempt(task) && task.submittedAt) task.attempts = [makeAttempt(task)];
+    const attempt = currentAttempt(task);
+    if (!attempt) throw new Error('没有可查询的提交记录');
+    const oldOrder = attempt.order;
+    const oldId = task.remoteId;
+    // In legacy and changed-profile cases the operator explicitly confirms the
+    // current account after checking their vendor dashboard. This is not vendor
+    // billing verification and never permits replaying the paid submission.
+    const remoteId = oldId || identifier(input.remoteId);
+    if (!remoteId || (input.remoteId && input.remoteId !== remoteId)) throw new Error('请填写已核对的原单任务号，不能替换已知原单。');
+    task._rechecking = true;
+    try {
+      const settings = this.getSettings();
+      if (!oldId || !oldOrder?.profileId || oldOrder.profileId !== settings.profileId) {
+        if (input.confirmed !== true || !settings.profileId || !settings.apiKey) {
+          throw new Error('请在供应商后台核对原单任务号、原发送账号和发起时间后，明确确认。');
+        }
+        const protocol = oldOrder?.protocol || findModel(task.model)?.protocol;
+        if (!protocol) throw new Error('旧单缺少原始协议，不能安全自动关联。');
+        const candidate = { protocol, profileId: settings.profileId, basis: 'operator-confirmed' };
+        // GET only: don't bind a missing or ambiguous order into the ledger.
+        const remote = await adapterFor(protocol).query(settings, remoteId, task);
+        if (!['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired'].includes(remote.status)) {
+          throw new Error('供应商未返回可识别的原单结果，仍保留待核账。');
+        }
+        if (this.getSettings().profileId !== settings.profileId) throw new Error('原单查询期间账号已变化，请重新核对。');
+        const linked = this.tasks.some((other) => other.attempts?.some((a) =>
+          a !== attempt && String(a.remoteId) === String(remoteId) && a.order?.protocol === protocol &&
+          a.order?.profileId === settings.profileId
+        ));
+        if (linked) throw new Error('这个原单已经关联到其他提交记录。');
+        attempt.order = candidate;
+        task.remoteId = remoteId;
+        trackAttempt(task);
+        try { this._persist(); } catch (err) {
+          attempt.order = oldOrder;
+          task.remoteId = oldId;
+          trackAttempt(task);
+          throw err;
+        }
+      } else {
+        this.orderContext(task);
+      }
+    } finally {
+      task._rechecking = false;
+    }
     task.status = 'queued';
     task.error = '';
     task._pollErrors = 0;
@@ -414,10 +461,8 @@ class TaskManager extends EventEmitter {
   async _poll(task) {
     task._polling = true;
     try {
-      const model = findModel(task.model);
-      if (!model) throw Object.assign(new Error(`模型 ${task.model} 已从目录下线，无法继续跟踪`), { httpStatus: 410 });
-      const adapter = adapterFor(model.protocol);
-      const remote = await adapter.query(this.getSettings(), task.remoteId, task);
+      const { settings, adapter } = this.orderContext(task);
+      const remote = await adapter.query(settings, task.remoteId, task);
       task._pollErrors = 0;
       task._nextPoll = now() + POLL_MS;
       this._applyRemote(task, remote);

@@ -667,6 +667,9 @@ function readonlyHtml(t) {
           ${t.status === 'reconcile' && t.remoteId
             ? `<button class="btn btn-primary" data-action="resume-query">${ICONS.refresh}仅查询原单</button>`
             : ''}
+          ${t.status === 'reconcile'
+            ? `<button class="btn btn-ghost" data-action="confirm-order">核对并关联原单</button>`
+            : ''}
           ${t.status === 'failed'
             // 只有 failed 能回到编辑器：main/tasks.js 的 update() 只放行 draft / failed
             ? `<button class="btn btn-primary" data-action="credit">${ICONS.refresh}重新编辑</button>
@@ -1477,6 +1480,20 @@ async function handleDetailAction(t, action, btn) {
         showToast(err.message, 'error');
       }
       break;
+    case 'confirm-order': {
+      if (!t || t.status !== 'reconcile') return;
+      const remoteId = t.remoteId || window.prompt('从供应商控制台复制原单任务号（不是链接、密钥或新订单）。');
+      if (!remoteId || !window.confirm('已在供应商控制台核对原单任务号、发起时间和原发送账号？此操作只查询，不重新生成；不证明扣费。')) return;
+      try {
+        mergeTask(await studio.resumeQuery(t.id, { remoteId: remoteId.trim(), confirmed: true }));
+        renderDetail();
+        renderWorkModal(true);
+        showToast('已恢复原单查询，未重新提交', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+      break;
+    }
     case 'redownload':
       if (t) {
         try {

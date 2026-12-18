@@ -45,6 +45,7 @@ test('lost receipt, restart and original-order recovery never generate a second 
   const store = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-reconcile-'));
   let posts = 0;
   let recovered = false;
+  let lookupCount = 0;
   let signalAccepted;
   const accepted = new Promise((resolve) => { signalAccepted = resolve; });
   const gateway = http.createServer((req, res) => {
@@ -55,6 +56,10 @@ test('lost receipt, restart and original-order recovery never generate a second 
       if (posts === 2) return res.end('{}'); // 200 without a receipt.
       if (posts === 3) { res.statusCode = 503; return res.end('{}'); }
       return res.end(JSON.stringify({ task_id: 'receipt' }));
+    }
+    if (req.url.endsWith('/manual-accepted')) {
+      lookupCount++;
+      return res.end(JSON.stringify({ task: { status: 'succeeded', content: { url: endpoint + '/clip' } } }));
     }
     if (req.url.endsWith('/receipt')) {
       if (!recovered) { res.statusCode = 401; return res.end('{}'); }
@@ -105,6 +110,17 @@ test('lost receipt, restart and original-order recovery never generate a second 
   await api('/tasks/submit-all', 'POST');
   assert.equal(posts, 1);
 
+  assert.equal((await app.request('/tasks/' + first.id, 'DELETE')).ok, false);
+  assert.equal((await app.request('/tasks/' + first.id + '/resume-query', 'POST', { remoteId: 'manual-accepted' })).ok, false);
+  assert.equal(lookupCount, 0);
+  assert.equal((await app.request('/tasks/' + first.id + '/resume-query', 'POST', { confirmed: true, remoteId: 'not-found' })).ok, false);
+  assert.equal((await lookup(first.id)).remoteId, '');
+  await api('/tasks/' + first.id + '/resume-query', 'POST', { confirmed: true, remoteId: 'manual-accepted' });
+  const reconciled = await wait(first.id, (x) => x.status === 'succeeded' && x.videoPath);
+  assert.equal(reconciled.remoteId, 'manual-accepted');
+  assert.ok(lookupCount >= 2);
+  assert.equal(posts, 1);
+
   for (const attempt of [2, 3]) {
     const task = await create();
     assert.equal((await api('/tasks/' + task.id + '/submit', 'POST')).status, 'reconcile');
@@ -119,7 +135,10 @@ test('lost receipt, restart and original-order recovery never generate a second 
   assert.equal(interrupted.remoteId, 'receipt');
   await api(route + '/submit', 'POST');
   recovered = true;
-  await api(route + '/resume-query', 'POST');
+  await api('/settings', 'PUT', { endpoint, apiKey: 'synthetic-rotated-profile' });
+  assert.equal((await app.request(route + '/resume-query', 'POST')).ok, false);
+  assert.equal((await app.request(route + '/resume-query', 'POST', { confirmed: true, remoteId: 'substitution' })).ok, false);
+  await api(route + '/resume-query', 'POST', { confirmed: true, remoteId: 'receipt' });
   const result = await wait(known.id, (x) => x.status === 'succeeded' && x.videoPath);
   assert.equal(fs.readFileSync(result.videoPath, 'utf8'), 'fixture bytes');
   assert.equal(posts, 4);

@@ -23,7 +23,7 @@ function makeManager(options = {}) {
   const dir = tmpDir(options.prefix);
   const storeFile = path.join(dir, 'tasks.json');
   const videoDir = path.join(dir, 'videos');
-  const settings = { endpoint: 'https://gw.test', apiKey: 'sk-test', ...(options.settings || {}) };
+  const settings = { endpoint: 'https://gw.test', apiKey: 'sk-test', profileId: 'synthetic-profile', ...(options.settings || {}) };
   const tm = new TaskManager({ storeFile, videoDir, getSettings: () => ({ ...settings }) });
   const cleanup = () => {
     // 防抖落盘定时器留着会把进程吊住，先摘掉再删目录
