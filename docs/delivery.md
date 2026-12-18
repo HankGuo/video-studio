@@ -25,6 +25,15 @@ npm start
 - `finish.json`：剪辑单格式 `video-studio/finish@1`，24 fps，镜头 `first` 为从 0 开始的入点帧，`frames` 为输出帧数。每行 `asset` 是完整原片的小写 SHA-256，`fit` 为 fit/crop，`x`、`y`、`volume` 范围为 0–100，`caption` 为自填字幕。全片 `music` 可为 null 或包含 asset、volume。在接收兼容剪辑单时，导入原片再套用；如果当前分镜自动带入了别的片段，先移除。
 - 交付台的临时状态不写入分镜库。关闭、刷新、断电前要保存剪辑单和成片。调整不会创建新的生成记录。
 
+## 一文件交接（不用另找原片）
+
+- 剪好后点**打包交接（含原片）**并确认有权复制。导出的 \`studio-cut.vsfinish\` 含当前剪辑单、时间线上的完整原片、选中的配乐以及字幕。它不会包含其他片段、原文件名、绝对路径、模型密钥、提示词或订单账单，也不会上传文件。原片及字幕本身仍可能含私人信息；仅交给有权接收的人。只需交时间线时，继续发较小的 \`finish.json\`。
+- 接收方在另一套 Studio 打开成片交付，点**打开交接包**。先核对剪辑单和所有媒体指纹，再读取片长和校验切点，全部通过才替换当前剪辑。文件丢字节、替换媒体或损坏时保留原剪辑。成功后可继续编辑并使用接收方已有的本地 FFmpeg 出片；本机字体和编码器不同，不承诺成品字节完全一致。
+- 一次只处理一份导入或导出。浏览器用 Blob 组装包，核验时逐项完整读取素材，选中的本机素材会保留在 Blob 中；低内存设备请按更小批次交付。
+- 包不是加密、授权证明或数字签名，也不是 OTIOZ、Kdenlive 工程或第三方剪辑器导入格式。它只提供 Studio 到 Studio 的恢复路径。可检查的指纹不能防止第三方重新编包并重算指纹。
+- 格式 v1：ASCII 八字节 \`VSFIN01\\n\`（末字节 LF），接四字节无符号大端 JSON 字节长度；清单 UTF-8，字段 \`schema: "video-studio/finish-package@1"\`、规范化 \`cut\`、\`cutSha256\` 和按镜头顺序排列的字节 \`sizes\`；最后是原片二进制和可选配乐，长度完全由清单声明。清单 ≤32 KiB、≤16 镜和一条配乐，单镜 ≤128 MiB、配乐 ≤64 MiB、媒体合计 ≤512 MiB。时间线哈希用无空格 JSON 序列化后 SHA-256，见校验器里的固定字段顺序；素材用各自的原始字节 SHA-256。
+- 相邻用法参考 [OpenTimelineIO 的文件和媒体打包](https://opentimelineio.readthedocs.io/en/latest/tutorials/adapters.html)（Apache-2.0）与 [Kdenlive Archive Project](https://docs.kdenlive.org/en/project_and_asset_management/file_management/archiving.html)（项目 GPL-3.0）。借鉴「把剪辑意图和素材一起交接」的设计，没有移植代码或声称兼容这两种格式。
+
 ## 处理边界
 
 | 项目 | 范围 |
